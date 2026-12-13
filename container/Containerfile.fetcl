@@ -1,3 +1,4 @@
+# FET: AGPL-3+ (Liviu Lalescu, Volker Dirr; https://lalescu.ro/liviu/fet/). Bu imajı dağıtırsanız AGPL koşulları geçerlidir; kaynak: `apt source fet`.
 # fet-cl (FET komut satırı sürümü) için sabit sürümlü, ağsız çalışan kapsayıcı imajı.
 # Derleme (internet gerekir; okul sunucusunda imaj USB'den yüklenir, bkz. container/BENIOKU.md):
 #   podman build -t localhost/fetokul-fetcl:7.0.8 -f container/Containerfile.fetcl container/

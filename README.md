@@ -37,6 +37,21 @@ Tasarım ve iş kuralları: [docs/tasarim/fet-arayuz.md](docs/tasarim/fet-arayuz
   (FET okuma, iyileştirme, nöbet, doğrulama) · `yedekle/` yedekleme · `eokul/` e-Okul aktarımı
 - `config/` ayarlar · `container/` podman imajı ve PostgreSQL birimi · `linux/` kurulum ve zamanlayıcı betikleri · `docs/` belgeler
 
+## Lisans
+Bu proje **GNU General Public License v3.0** (GPL-3.0) kapsamında lisanslanmıştır; tam metin [LICENSE](LICENSE) dosyasındadır.
+Bu yazılımı GPL-3.0 koşullarıyla kullanabilir, değiştirebilir ve dağıtabilirsiniz; hiçbir garanti verilmez.
+
+### FET ve fet-cl
+Program üretimi **[FET](https://lalescu.ro/liviu/fet/)** (Liviu Lalescu, Volker Dirr) ile yapılır. FET, **GNU Affero General Public License v3 veya
+sonrası (AGPL-3+)** ile lisanslanmış ayrı bir programdır; bu depo FET kodu içermez ve onunla bağlanmaz (link edilmez). Uygulama
+`fet-cl`'yi ayrı bir süreç olarak, `.fet` dosyası verip çıktı dizinini okuyarak çalıştırır; `container/Containerfile.fetcl` imajı Debian'ın `fet`
+paketinden kurar. FET'in kaynak kodu ve lisansı: <https://lalescu.ro/liviu/fet/>. FET'i içeren podman imajını (`fetcl.tar`) başkalarına
+dağıtırsanız AGPL-3+ koşullarına (kaynak koda erişim, lisans metni) uymanız gerekir; Debian paketinin kaynağı `apt source fet` ile alınabilir.
+
+### Diğer bileşenler
+Django (BSD-3), OR-Tools (Apache-2.0), Playwright (Apache-2.0), openpyxl (MIT), psycopg (LGPL-3.0), PostgreSQL (PostgreSQL Lisansı) —
+hepsi GPL-3.0 ile uyumludur. Bunlar depoya dahil değildir, kurulumda `requirements.txt` ve podman imajlarıyla gelir.
+
 ## Gizlilik
 Bu depoda öğretmen, öğrenci, okul adı, nöbet listesi, parola veya anahtar bulunmaz. Okula özgü veri veritabanında ve yerel
 dosyalardadır (`.gitignore` ile dışarıda tutulur).
