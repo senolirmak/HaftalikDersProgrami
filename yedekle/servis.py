@@ -10,13 +10,14 @@ from __future__ import annotations
 import gzip
 import io
 import json
+import os
 import re
 import tarfile
 import shutil
 import sqlite3
 import subprocess
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -159,6 +160,41 @@ def dogrula(ad: str) -> dict:
     p = yol(ad)
     if not p:
         raise YedekHatasi("Yedek bulunamadı.")
+    return _dogrula_yol(p)
+
+
+def _sql_guvenli(veri: bytes) -> None:
+    """PostgreSQL dökümünde COPY veri bloklarının dışında psql meta-komutu (örn. `\\!` kabuk komutu) olmamalı:
+    dışarıdan gelen yedek geri yüklenirken psql'e verilir."""
+    kopya = False
+    for satir in veri.split(b"\n"):
+        if kopya:
+            kopya = satir.rstrip(b"\r") != b"\\."
+        elif satir.startswith(b"COPY ") and satir.rstrip().endswith(b"FROM stdin;"):
+            kopya = True
+        elif satir.startswith(b"\\") and not satir.startswith((b"\\restrict ", b"\\unrestrict ")):
+            raise YedekHatasi("SQL dökümünde psql meta-komutu var (güvenlik nedeniyle reddedildi): " + satir[:40].decode("utf-8", "replace"))
+
+
+def _sqlite_sagliklimi(veri: bytes) -> None:
+    """SQLite yedeği gerçekten açılabilen, bütünlüğü sağlam ve tablo içeren bir veritabanı olmalı (yalnız başlık yetmez)."""
+    with tempfile.TemporaryDirectory() as t:
+        f = Path(t) / "d.sqlite3"
+        f.write_bytes(veri)
+        try:
+            con = sqlite3.connect(f"file:{f}?mode=ro", uri=True)
+            try:
+                if con.execute("pragma integrity_check").fetchone()[0] != "ok":
+                    raise YedekHatasi("SQLite yedeğinin bütünlük denetimi başarısız.")
+                if con.execute("select count(*) from sqlite_master where type='table'").fetchone()[0] == 0:
+                    raise YedekHatasi("SQLite yedeğinde tablo yok.")
+            finally:
+                con.close()
+        except sqlite3.DatabaseError as e:
+            raise YedekHatasi(f"SQLite yedeği açılamadı: {e}") from None
+
+
+def _dogrula_yol(p: Path) -> dict:
     if _tur(p.name) == "tam":
         bilgi, uyeler = _tar_oku(p)
         with tarfile.open(p, "r:gz") as t:
@@ -180,9 +216,72 @@ def dogrula(ad: str) -> dict:
     if bilgi["veritabani"].endswith(".sql"):
         if b"PostgreSQL database dump" not in veri[:400] or b"PostgreSQL database dump complete" not in veri[-400:]:
             raise YedekHatasi("SQL dökümü eksik görünüyor (başlık ya da bitiş satırı yok).")
+        _sql_guvenli(veri)
     elif not veri.startswith(b"SQLite format 3"):
         raise YedekHatasi("SQLite dosyası geçersiz.")
+    else:
+        _sqlite_sagliklimi(veri)
     return {"tur": tur, "db_boyut": len(veri), "dosyalar": sayilar}
+
+
+def _tur_tani(p: Path) -> tuple[str, str]:
+    """Yüklenen dosyanın türü: ('tam', 'tar.gz') | ('db', 'sql.gz') | ('db', 'sqlite3.gz'); tanınmazsa YedekHatasi."""
+    with open(p, "rb") as f:
+        if f.read(2) != b"\x1f\x8b":
+            raise YedekHatasi("Dosya gzip değil (.sql.gz, .sqlite3.gz ya da tam yedek .tar.gz olmalı).")
+    try:
+        with tarfile.open(p, "r:gz") as t:
+            if "bilgi.json" in t.getnames():
+                return "tam", "tar.gz"
+            raise YedekHatasi("Arşivde bilgi.json yok: bu bir fetokul tam yedeği değil.")
+    except tarfile.ReadError:
+        pass                                                  # tar değil: düz gzip'li döküm
+    except (OSError, EOFError) as e:
+        raise YedekHatasi(f"Arşiv okunamadı: {e}") from None
+    try:
+        with gzip.open(p, "rb") as f:
+            bas = f.read(400)
+    except (OSError, EOFError) as e:
+        raise YedekHatasi(f"Dosya okunamadı: {e}") from None
+    if b"PostgreSQL database dump" in bas:
+        return "db", "sql.gz"
+    if bas.startswith(b"SQLite format 3"):
+        return "db", "sqlite3.gz"
+    raise YedekHatasi("Dosya tanınmadı: PostgreSQL dökümü, SQLite dosyası ya da fetokul tam yedeği değil.")
+
+
+def yukle_dosya(parcalar, sinir: int | None = None) -> tuple[Path, dict]:
+    """Dışarıdan gelen yedeği (parça parça) yedek dizinine kaydeder: türü içerikten tanınır, ad kalıba uydurulur,
+    bütünlüğü ve güvenliği doğrulanır; geçersizse hiçbir şey bırakılmaz. Döndürür: (yol, doğrulama sonucu).
+    Geri yükleme YAPILMAZ; listeden ayrıca onaylanır."""
+    sinir = settings.YEDEK_YUKLEME_SINIRI if sinir is None else sinir
+    gecici = dizin() / f".yukleniyor_{os.getpid()}_{datetime.now():%H%M%S%f}"
+    boyut = 0
+    try:
+        with open(gecici, "wb") as f:
+            for parca in parcalar:
+                boyut += len(parca)
+                if boyut > sinir:
+                    raise YedekHatasi(f"Dosya sınırdan büyük ({sinir // 2**20} MB).")
+                f.write(parca)
+        if boyut == 0:
+            raise YedekHatasi("Dosya boş.")
+        tur, uzanti = _tur_tani(gecici)
+        t = datetime.now()
+        while True:
+            hedef = dizin() / f"fetokul_{'tam_' if tur == 'tam' else ''}{t:%Y%m%d_%H%M%S}.{uzanti}"
+            if not hedef.exists():
+                break
+            t = t.replace(microsecond=0) + timedelta(seconds=1)
+        gecici.replace(hedef)
+    finally:
+        gecici.unlink(missing_ok=True)
+    try:
+        sonuc = _dogrula_yol(hedef)
+    except YedekHatasi:
+        hedef.unlink(missing_ok=True)
+        raise
+    return hedef, sonuc
 
 
 def listele() -> list[dict]:

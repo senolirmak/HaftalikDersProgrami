@@ -182,6 +182,7 @@ MAILERS = {
 
 # --- Veritabanı yedekleme (Yedekleme sayfası, container/yedekle.sh) ---
 YEDEK_DIZINI = Path(ENV.get("YEDEK_DIZINI") or Path.home() / 'tmp' / 'db_yedek')
+YEDEK_YUKLEME_SINIRI = int(ENV.get("YEDEK_YUKLEME_SINIRI") or 4 * 2**30)   # dışarıdan yüklenen yedeğin en büyük boyutu (bayt)
 YEDEK_SAKLA = int(ENV.get("YEDEK_SAKLA") or 10)             # her türden (veritabanı / tam) en yeni kaç yedek kalsın
 # Yedeğin makine dışına kopyası (ikisi de isteğe bağlı, ikisi birlikte de olur):
 #   YEDEK_KOPYA_DIZINI=/media/<kullanıcı>/<USB>/fetokul_yedek   (önceden var olan dizin; USB takılı değilse atlanır)

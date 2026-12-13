@@ -285,3 +285,92 @@ class GeriYuklemeKomutuTesti(_TestCase):
         bozuk.write_bytes(b"bozuk")
         with self.assertRaises(CommandError):
             call_command("yedekle_geri_yukle", str(bozuk), "--evet", stdout=StringIO())
+
+
+class DisaridanYuklemeTesti(_TestCase):
+    """Dışarıdan yedek yükleme: tür tanıma, ad üretimi, doğrulama, güvenlik."""
+
+    SQL = TamYedekTesti.SQL
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from django.test import override_settings
+        self._d = tempfile.TemporaryDirectory()
+        self.k = Path(self._d.name)
+        self._o = override_settings(YEDEK_DIZINI=str(self.k / "y"), YEDEK_DOSYALARI=[], YEDEK_YUKLEME_SINIRI=10 * 2**20)
+        self._o.enable()
+        self.c = _GirisliIstemci()
+
+    def tearDown(self):
+        self._o.disable()
+        self._d.cleanup()
+
+    def _gz(self, veri: bytes, ad="dis.bin"):
+        import gzip
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile(ad, gzip.compress(veri))
+
+    def test_sql_dokumu_yuklenir_ve_adlandirilir(self):
+        from yedekle import servis as YD
+        r = self.c.post("/yedekleme/", {"islem": "yukle_dosya", "yedek": self._gz(self.SQL, "baska-ad.gz")}, follow=True)
+        self.assertContains(r, "yüklendi ve doğrulandı")
+        liste = YD.listele()
+        self.assertEqual(len(liste), 1)
+        self.assertTrue(liste[0]["ad"].endswith(".sql.gz"))
+        self.assertEqual(liste[0]["tur"], "PostgreSQL")
+
+    def test_tam_yedek_yuklenir(self):
+        from unittest import mock
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from yedekle import servis as YD
+        with mock.patch.object(YD, "_dump_postgres", return_value=self.SQL), mock.patch.object(YD, "motor", return_value="postgresql"):
+            tam = YD.tam_al()
+        veri = tam.read_bytes()
+        tam.unlink()
+        self.c.post("/yedekleme/", {"islem": "yukle_dosya", "yedek": SimpleUploadedFile("x.tar.gz", veri)})
+        liste = YD.listele()
+        self.assertEqual(len(liste), 1)
+        self.assertTrue(liste[0]["ad"].startswith("fetokul_tam_"))
+
+    def test_gecersiz_dosyalar_reddedilir_ve_iz_birakmaz(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from yedekle import servis as YD
+        gecersiz = {
+            "gzip değil": SimpleUploadedFile("a.gz", b"gzip degil"),
+            "tanınmayan içerik": self._gz(b"rastgele metin"),
+            "sahte sqlite": self._gz(b"SQLite format 3\x00" + b"x" * 10),
+            "sonu eksik döküm": self._gz(b"--\n-- PostgreSQL database dump\n--\nSELECT 1;\n"),
+        }
+        for ad, dosya in gecersiz.items():
+            r = self.c.post("/yedekleme/", {"islem": "yukle_dosya", "yedek": dosya}, follow=True)
+            self.assertContains(r, "yüklenemedi", msg_prefix=ad)
+        self.assertEqual(YD.listele(), [])
+        self.assertEqual([f.name for f in YD.dizin().iterdir() if f.name.startswith(".yukleniyor")], [])
+
+    def test_gercek_sqlite_yuklenir(self):
+        import sqlite3
+        from pathlib import Path
+        from yedekle import servis as YD
+        f = self.k / "g.sqlite3"
+        con = sqlite3.connect(f); con.execute("create table t (a)"); con.commit(); con.close()
+        yol, r = YD.yukle_dosya([__import__("gzip").compress(f.read_bytes())])
+        self.assertTrue(yol.name.endswith(".sqlite3.gz"))
+
+    def test_psql_meta_komutu_reddedilir(self):
+        from yedekle import servis as YD
+        kotu = b"--\n-- PostgreSQL database dump\n--\n\\! touch /tmp/x\nSELECT 1;\n--\n-- PostgreSQL database dump complete\n--\n"
+        with self.assertRaises(YD.YedekHatasi):
+            YD.yukle_dosya([__import__("gzip").compress(kotu)])
+        self.assertEqual(YD.listele(), [])
+
+    def test_copy_verisindeki_ters_egik_cizgi_serbest(self):
+        from yedekle import servis as YD
+        iyi = b"--\n-- PostgreSQL database dump\n--\nCOPY t (a) FROM stdin;\n\\N\n\\tx\n\\.\n--\n-- PostgreSQL database dump complete\n--\n"
+        yol, r = YD.yukle_dosya([__import__("gzip").compress(iyi)])
+        self.assertEqual(r["tur"], "db")
+
+    def test_boyut_siniri(self):
+        from yedekle import servis as YD
+        with self.assertRaises(YD.YedekHatasi):
+            YD.yukle_dosya([b"x" * 100], sinir=10)

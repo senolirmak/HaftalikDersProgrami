@@ -33,6 +33,18 @@ def yedekleme(request):
                     messages.error(request, r["hata"])
                 else:
                     messages.success(request, f"{r['hedef']}: {r['kopyalanan']} yedek kopyalandı.")
+        elif islem == "yukle_dosya":
+            dosya = request.FILES.get("yedek")
+            if not dosya:
+                messages.error(request, "Yüklenecek dosyayı seçin.")
+            else:
+                try:
+                    yol, r = YD.yukle_dosya(dosya.chunks())
+                except YD.YedekHatasi as e:
+                    messages.error(request, f"Yedek yüklenemedi ({dosya.name}): {e}")
+                else:
+                    messages.success(request, f"Yedek yüklendi ve doğrulandı: {yol.name} ({'tam yedek' if r['tur'] == 'tam' else 'veritabanı'}). "
+                                              "Geri yüklemek için listeden seçip YÜKLE onayını verin.")
         elif islem == "dogrula":
             ad = request.POST.get("ad", "")
             try:

@@ -19,6 +19,17 @@ Bağlam: yedekler, motor, dizin, konteyner, toplam_boyut.{% endcomment %}
     <small class="soluk">Tam yedek: veritabanı + {{ dosyalar|join:", " }} (içinde <code>.env</code> parolaları var; yedeği güvenli yerde tutun).</small>
   </section>
 
+  <section class="kart ic" style="gap:10px" aria-label="Dışarıdan yedek yükle">
+    <h2 style="font-size:17px;margin:0">Dışarıdan Yedek Yükle</h2>
+    <form method="post" enctype="multipart/form-data" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0">{% csrf_token %}
+      <input type="file" name="yedek" accept=".gz,.tgz" required>
+      <button class="btn" name="islem" value="yukle_dosya" type="submit">Yedek Yükle</button>
+    </form>
+    <small class="soluk">Başka bilgisayardan ya da USB'den alınan yedek (<code>.sql.gz</code>, <code>.sqlite3.gz</code> ya da tam yedek <code>.tar.gz</code>).
+      Dosyanın türü içeriğinden tanınır, bütünlüğü ve güvenliği doğrulanır; yalnız yedek listesine eklenir, <b>veriyi değiştirmez</b>.
+      Geri yüklemek için aşağıdaki listeden seçin.</small>
+  </section>
+
   <section class="kart ic" style="gap:10px" aria-label="Zamanlama ve kopya">
     <h2 style="font-size:17px;margin:0">Zamanlama ve Dış Kopya</h2>
     <div class="satir" style="gap:6px 12px;flex-wrap:wrap">
