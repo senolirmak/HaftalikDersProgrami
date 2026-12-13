@@ -1,0 +1,39 @@
+{% load static timetablekopru_ek %}<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block baslik %}Haftalık Ders Programı{% endblock %} · {% if calisma %}{{ calisma.ad }}{% else %}FET{% endif %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="{% surumlu_static 'timetablekopru/ortak.css' %}">
+<link rel="stylesheet" href="{% surumlu_static 'timetablekopru/timetablekopru.css' %}">
+{% block ek_bas %}{% endblock %}
+</head>
+<body class="fk">
+{% block ust %}
+<header class="fk-ust">
+  <div class="sol">
+    {% block geri_dugme %}{% if calisma %}<a class="fk-geri" href="{% block geri %}{% url 'timetablekopru:ana' calisma.pk %}{% endblock %}" aria-label="Geri" title="Geri">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></a>{% endif %}{% endblock %}
+    <a class="fk-marka" href="{% url 'timetablekopru:baslangic' %}" title="Ana menü">{% include "timetablekopru/_logo.html" %}</a>
+    <div class="fk-sayfa"><div class="fk-adim">{% block adim %}{% endblock %}</div><h1>{% block sayfa_basligi %}{% endblock %}</h1></div>
+  </div>
+  <div class="sag">{% block ust_dugmeler %}{% endblock %}{% include "timetablekopru/_ust_sag.html" %}</div>
+</header>
+{% endblock %}
+{% if messages %}
+<div class="mesajlar" role="status">
+  {% for m in messages %}
+  <div class="bilgi-kutu {% if m.tags == 'error' %}hata{% elif m.tags == 'success' %}ok{% elif m.tags == 'warning' %}{% else %}mavi{% endif %}">
+    <span>{{ m|linebreaksbr }}</span></div>
+  {% endfor %}
+</div>
+{% endif %}
+{% if calisma %}{% iyilestirme_suren calisma request as suren_iyilestirme %}{% if suren_iyilestirme %}
+<div class="mesajlar" role="status"><div class="bilgi-kutu"><span><b>İyileştirme sürüyor</b> (run_{{ suren_iyilestirme|join:", run_" }}). İş, kurallarını başlarken kopyaladı: burada yapacağınız kısıt, nöbet ve ayar değişiklikleri çalışan işe uygulanmaz, yalnız bir sonraki "Program Üret" ile geçerli olur. İş sonucu eski kurallara göre doğrulanır.</span></div></div>
+{% endif %}{% endif %}
+{% block icerik %}{% endblock %}
+{% block betik %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,31 @@
+{% extends "timetablekopru/base.html" %}
+{% block baslik %}Okul Seçimi{% endblock %}
+{% block icerik %}
+<main style="max-width:480px;margin:56px auto;padding:0 16px">
+  <form method="post" class="kart ic" style="gap:14px">
+    {% csrf_token %}
+    <h2>Okul Seçimi</h2>
+    {% for okul in okullar %}
+    <label class="modul" style="display:flex;gap:10px;align-items:center;padding:12px 14px;cursor:pointer">
+      <input type="radio" name="okul" value="{{ okul.pk }}" {% if okul.pk == secili %}checked{% endif %} required>
+      <span><b>{{ okul.ad }}</b>{% if okul.okul_kodu %}<br><span class="fk-alt">Okul kodu: {{ okul.okul_kodu }}</span>{% endif %}{% if okul.egitim_yili %}<br><span class="fk-alt">{{ okul.egitim_yili }} {{ okul.donem }}</span>{% endif %}</span>
+    </label>
+    {% empty %}
+    <div class="bilgi-kutu"><span>Tanımlı okul yok ve Okul Yönetim'den alınamadı. Okulu aşağıdan oluşturun.</span></div>
+    {% endfor %}
+    <input type="hidden" name="next" value="{{ sonraki }}">
+    {% if okullar %}<button class="btn ana ok" type="submit" style="justify-content:center">Devam</button>{% endif %}
+  </form>
+  {% if not okullar %}
+  <form method="post" class="kart ic" style="gap:12px;margin-top:16px">
+    {% csrf_token %}<input type="hidden" name="islem" value="olustur">
+    <h2>Okul Oluştur</h2>
+    <label>Okul adı<br><input name="ad" required maxlength="200" style="width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid var(--girdi-k);border-radius:8px"></label>
+    <label>Okul kodu<br><input name="okul_kodu" maxlength="20" style="width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid var(--girdi-k);border-radius:8px"></label>
+    <label>Eğitim yılı<br><input name="egitim_yili" maxlength="9" placeholder="2026-2027" style="width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid var(--girdi-k);border-radius:8px"></label>
+    <label>Dönem<br><select name="donem" style="width:100%;padding:10px;font:inherit;border:1px solid var(--girdi-k);border-radius:8px"><option>1. Dönem</option><option>2. Dönem</option></select></label>
+    <button class="btn ana ok" type="submit" style="justify-content:center">Okulu Oluştur</button>
+  </form>
+  {% endif %}
+</main>
+{% endblock %}

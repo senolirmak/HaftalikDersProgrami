@@ -1,0 +1,120 @@
+{% extends "timetablekopru/base.html" %}
+{% block baslik %}Öğretmenler{% endblock %}
+{% block sayfa_basligi %}Öğretmenler{% endblock %}
+{% block ust_dugmeler %}
+<form method="post" class="satir-ici">{% csrf_token %}<input type="hidden" name="islem" value="personel">
+  <button class="btn" type="submit" title="Görev, branş, nöbet durumu ve TTK dersleri Okul Yönetim'den güncellenir">Personel Modülünden Al</button></form>
+<button class="btn ana ok" type="button" onclick="document.getElementById('yeni-ogretmen').showModal()">+ Öğretmen Ekle</button>
+{% endblock %}
+{% block icerik %}
+<main class="fk-ana yan">
+  <section class="kart tasma genis" aria-label="Öğretmen listesi">
+    <form class="ara" method="get">
+      <label style="flex:1 1 220px"><span class="gizli">Ara</span><input type="search" name="q" value="{{ q }}" placeholder="Ad veya branş ara"></label>
+      <label style="flex:0 1 220px"><span class="gizli">Branş</span>
+        <select name="brans" onchange="this.form.submit()"><option value="">Tüm branşlar</option>
+          {% for b in tum_branslar %}<option{% if b == brans %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></label>
+    </form>
+    <div class="tablo-kutu">
+      <table class="fk-t">
+        <thead><tr><th>Ad Soyad</th><th>Branş</th><th>Görev</th><th class="n">Haftalık saat</th><th>Nöbet</th></tr></thead>
+        <tbody>
+        {% for o in liste %}
+          <tr class="tik{% if sec and o.pk == sec.pk %} secili{% endif %}" onclick="location.href='?sec={{ o.pk }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if brans %}&brans={{ brans|urlencode }}{% endif %}'">
+            <td{% if sec and o.pk == sec.pk %} style="font-weight:600"{% endif %}><a href="?sec={{ o.pk }}" style="color:inherit;text-decoration:none">{{ o.ad }}</a>{% if not o.okul_yonetimde %} <span class="hap gri" title="Okul Yönetim personel listesinde bulunamadı">OY'de yok</span>{% endif %}</td>
+            <td>{{ o.brans|default:"—" }}</td>
+            <td>{{ o.get_gorev_display }}{% if o.sut_izni %} · Süt izni{% endif %}</td>
+            <td class="n{% if o.yuk > o.maks_saat %} renk-hata{% endif %}">{{ o.yuk }}</td>
+            <td>{% if o.nobet_tutar %}<span class="hap ok">Tutar</span>{% else %}<span class="hap gri" title="{{ o.muafiyet_nedeni }}">Muaf</span>{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="soluk">Öğretmen yok.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if sec %}
+  <form method="post" class="kart ic dar" style="padding:20px;gap:18px" aria-label="Öğretmen ayrıntısı">
+    {% csrf_token %}<input type="hidden" name="ogretmen" value="{{ sec.pk }}">
+    <div class="satir" style="justify-content:space-between">
+      <h2>{{ sec.ad }}</h2>
+      <button class="btn ana kucuk ok" type="submit" name="islem" value="kaydet">Kaydet</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="bolum-bas">Personel bilgileri</div>
+      <div class="izgara2">
+        <label class="alan">Ad Soyad<input name="ad" value="{{ sec.ad }}"></label>
+        <label class="alan">Kısa ad (FET)<input name="kisa_ad" value="{{ sec.kisa_ad }}" maxlength="30"></label>
+        <label class="alan">Görev / kadro<select name="gorev">{% for k, ad in gorevler %}<option value="{{ k }}"{% if sec.gorev == k %} selected{% endif %}>{{ ad }}</option>{% endfor %}</select></label>
+        <label class="alan">Maks. haftalık saat<input type="number" name="maks_saat" min="0" max="60" value="{{ sec.maks_saat }}"></label>
+      </div>
+      <div class="satir" style="gap:18px">
+        <label class="onay"><input type="checkbox" name="sut_izni" value="1"{% if sec.sut_izni %} checked{% endif %}> Süt izni</label>
+        <label class="onay"><input type="checkbox" name="nobet_muaf" value="1"{% if sec.nobet_muaf %} checked{% endif %}> Nöbetten muaf</label>
+      </div>
+      {% if sec.personel_durum %}<p class="aciklama">Okul Yönetim: {{ sec.personel_durum }}{% if sec.cinsiyet %} · {{ sec.get_cinsiyet_display }}{% endif %}{% if not sec.nobet_tutar %} · nöbet tutmaz ({{ sec.muafiyet_nedeni }}){% endif %}</p>{% endif %}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="bolum-bas">Branş</div>
+      <label class="alan">Ana branş<input name="brans" value="{{ sec.brans }}" list="branslar">
+        <datalist id="branslar">{% for b in tum_branslar %}<option value="{{ b }}">{% endfor %}</datalist></label>
+      {% if brans_odalari or sec.derslik %}
+      <label class="alan">Derslik<select name="derslik">
+        <option value="">{% if brans_odalari %}Branşa göre: {{ brans_odalari|join:" / " }} (FET seçer){% else %}Şubenin sınıfı{% endif %}</option>
+        {% for r in gercek_derslikler %}<option value="{{ r.pk }}"{% if sec.derslik_id == r.pk %} selected{% endif %}>Sabit: {{ r.ad }}</option>{% endfor %}</select></label>
+      <p class="aciklama">Müzik öğretmenleri MZ-N, Görsel Sanatlar öğretmenleri GS-N dersliklerine otomatik dağıtılır; ortak derste her öğretmene bir derslik ayrılır.</p>
+      {% endif %}
+    </div>
+    {% if ttk_aktif %}
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="satir" style="justify-content:space-between;align-items:baseline">
+        <div class="bolum-bas">Okutabildiği dersler (TTK)</div>
+        <span class="soluk" style="font-size:12px">Kaynak: {{ ttk_kaynak|default:"TTK eşleşmesi yok" }}</span>
+      </div>
+      <div class="liste-cerceve">
+        {% for y in yetkiler %}
+        <label title="{{ y.karar }}"><span class="satir" style="gap:8px"><input type="checkbox" name="yetki" value="{{ y.pk }}"{% if y.isaretli %} checked{% endif %}> {{ y.ders.ad }}{% if y.atanmis %} <span class="hap mavi" style="font-size:11px;padding:2px 7px">atanmış</span>{% endif %}</span>
+          <span style="font-size:12px" class="{% if y.kaynak == 'atama' %}renk-uyari{% elif y.tur == 'ek' %}renk-uyari{% else %}soluk{% endif %}">{% if y.kaynak == 'atama' %}TTK dışı{% elif y.kaynak == 'elle' %}Elle · {{ y.get_tur_display }}{% else %}{{ y.get_tur_display }}{% endif %}</span></label>
+        {% empty %}
+        <div class="soluk">TTK eşleşmesi yok. "Personel modülünden al" ile branşın TTKB dersleri gelir.</div>
+        {% endfor %}
+      </div>
+      <p class="aciklama">Liste, branşa göre TTK eşleştirme tablosundan (Okul Yönetim → TTKB Öğretmenlik Alanları çizelgesi) otomatik gelir. Ders atamada yalnızca işaretli dersler önerilir. "TTK dışı": çizelgede karşılığı bulunamayan ama atanmış ders.</p>
+    </div>
+    {% endif %}
+  </form>
+  {% endif %}
+</main>
+
+{% if sec %}
+<main class="fk-ana" style="padding-top:0">
+  <div class="kart ic" style="padding:14px 20px">
+    {% if ttk_aktif %}
+    <form method="post" class="satir" style="align-items:flex-end">
+      {% csrf_token %}<input type="hidden" name="ogretmen" value="{{ sec.pk }}"><input type="hidden" name="islem" value="yetki_ekle">
+      <label class="alan" style="flex:1 1 260px">Elle ders yetkisi ekle<select name="ders">{% for d in eklenebilir %}<option value="{{ d.pk }}">{{ d.ad }}</option>{% endfor %}</select></label>
+      <label class="alan" style="flex:0 1 140px">Tür<select name="tur"><option value="asil">Asıl</option><option value="ek" selected>Ek ders</option></select></label>
+      <button class="btn ok" type="submit">Ekle</button>
+    </form>
+    {% endif %}
+    <div class="satir">
+      {% if ttk_aktif %}<form method="post" class="satir-ici">{% csrf_token %}<input type="hidden" name="ogretmen" value="{{ sec.pk }}"><button class="btn kucuk" name="islem" value="ttk_yenile">TTK Listesini Yenile</button></form>{% endif %}
+      <a class="btn kucuk" href="{% url 'timetablekopru:atama_ogretmen' calisma.pk %}?ogretmen={{ sec.pk }}">Ders Atamalarına Git →</a>
+      <form method="post" class="satir-ici" onsubmit="return confirm('{{ sec.ad }} silinsin mi?')">{% csrf_token %}<input type="hidden" name="ogretmen" value="{{ sec.pk }}"><button class="btn kucuk tehlike" name="islem" value="sil">Öğretmeni Sil</button></form>
+    </div>
+  </div>
+</main>
+{% endif %}
+
+<dialog id="yeni-ogretmen" style="border:1px solid var(--kenar);border-radius:12px;padding:20px;max-width:420px;width:90%">
+  <form method="post" style="display:flex;flex-direction:column;gap:12px">
+    {% csrf_token %}<input type="hidden" name="islem" value="ekle">
+    <h2>Öğretmen Ekle</h2>
+    <label class="alan">Ad soyad (Okul Yönetim'deki yazımla)<input name="ad" required></label>
+    <label class="alan">Branş<input name="brans" list="branslar"></label>
+    <div class="satir" style="justify-content:flex-end"><button class="btn gri" type="button" onclick="this.closest('dialog').close()">Vazgeç</button><button class="btn ana ok" type="submit">Ekle</button></div>
+  </form>
+</dialog>
+{% endblock %}

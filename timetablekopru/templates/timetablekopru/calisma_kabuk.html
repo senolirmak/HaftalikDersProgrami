@@ -1,0 +1,21 @@
+{% extends "timetablekopru/base.html" %}
+{% block ust_dugmeler %}<a class="btn ok" href="{% url 'timetablekopru:uretim' calisma.pk %}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l14 8-14 8z"></path></svg>Program Üret</a>{% endblock %}
+{% block geri_dugme %}{% endblock %}
+{% block icerik %}
+<div class="fk-kabuk">
+<nav class="fk-yan" aria-label="Çalışma menüsü">
+  <a class="yan-baglanti" href="{% url 'timetablekopru:baslangic' %}">← Tüm çalışmalar</a>
+  <div class="bolum-bas" style="padding:14px 12px 6px">Seçili çalışma</div>
+  <div style="padding:0 12px 10px;font-weight:600;font-size:14px;overflow-wrap:anywhere">{{ calisma.ad }}</div>
+  <div style="padding:0 12px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="hap {% if uygulama %}ok{% else %}mavi{% endif %}">{% if uygulama %}Uygulandı{% elif cozum_sayisi %}Onaylı çözüm var{% else %}Hazırlık / üretim{% endif %}</span>
+    {% if uygulama %}<form method="post" action="{% url 'timetablekopru:uygula' calisma.pk %}" style="margin:0" onsubmit="return confirm('Uygulama geri alınsın mı? Çalışma yeniden düzenlenebilir (Taslak) olur.')">
+      {% csrf_token %}<input type="hidden" name="islem" value="geri_al"><button class="btn kucuk tehlike" type="submit" title="Uygulamayı geri al: çalışma kilidi kalkar, Taslak olur">Uygulamayı Geri Al</button></form>{% endif %}</div>
+  <a class="yan-baglanti{% if sekme == 'ayarlar' %} aktif{% endif %}" style="--renk:#1F5FBF" href="{% url 'timetablekopru:ana' calisma.pk %}">Ayarlar<small class="yan-alt">Veri · Kısıt · Özel ayarlar</small></a>
+  <a class="yan-baglanti{% if sekme == 'uretim' %} aktif{% endif %}" style="--renk:#1B7A43" href="{% url 'timetablekopru:uretim_iyilestirme' calisma.pk %}">Üretim ve İyileştirme<small class="yan-alt">fet-cl çalıştır, çözümü iyileştir</small></a>
+  <a class="yan-baglanti{% if sekme == 'cozumler' %} aktif{% endif %}" style="--renk:#B45309" href="{% url 'timetablekopru:cozumler' calisma.pk %}">Çözümler{% if cozum_sayisi %} <span class="hap ok" style="margin-left:4px">{{ cozum_sayisi }}</span>{% endif %}<small class="yan-alt">Bu çalışmanın sonuçları</small></a>
+</nav>
+<main class="fk-ana" style="padding-top:28px;gap:24px">
+{% block govde %}{% endblock %}
+</main>
+</div>
+{% endblock %}

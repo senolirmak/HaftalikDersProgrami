@@ -1,0 +1,36 @@
+{# Sol menü (Okul Yönetim gm-menu). Bağlam: sayfa, y (varsa), tur (varsa), turler #}
+<nav class="gm-menu" aria-label="FET ders programı menüsü">
+{% if rapor_donus %}
+  <a href="{{ rapor_donus }}" style="--renk:#1F5FBF;" class="gm-ozet">← GERİ</a>
+{% else %}
+  <a href="{% url 'eokul:isler' %}" style="--renk:#dc3545;"{% if sayfa == 'eokul_isler' %} class="aktif"{% endif %}>E-Okul Giriş Kayıtları</a>
+
+  <div class="gm-baslik">Program Hazırlama</div>
+  <a href="{% url 'timetablekopru:baslangic' %}" style="--renk:#1F5FBF;">Haftalık Ders Programı</a>
+  {% if y %}
+    <div class="gm-baslik">Seçili çözüm</div>
+    <div class="gm-cozum">{{ y.cozum.calisma }}{% if y.cozum.gecersiz %} <span class="hp-meta-chip hp-chip-kirmizi">geçersiz</span>{% endif %}{% if not y.cozum.kabul_edildi %} <span class="hp-meta-chip hp-chip-nobet">bekliyor</span>{% endif %}</div>
+
+    <div class="gm-baslik">Programlar</div>
+    <a href="{% url 'timetableprogram:liste' y.cozum.kimlik 'ogretmen' %}" style="--renk:#6610f2;"{% if tur == 'ogretmen' and sayfa != 'toplu' %} class="aktif"{% endif %}>Öğretmen Programları</a>
+    <a href="{% url 'timetableprogram:liste' y.cozum.kimlik 'sinif' %}" style="--renk:#17a2b8;"{% if tur == 'sinif' and sayfa != 'toplu' %} class="aktif"{% endif %}>Sınıf Programları</a>
+    <a href="{% url 'timetableprogram:liste' y.cozum.kimlik 'derslik' %}" style="--renk:#20c997;"{% if tur == 'derslik' and sayfa != 'toplu' %} class="aktif"{% endif %}>Derslik Programları</a>
+
+    <div class="gm-baslik">Toplu Yazdır</div>
+    <a href="{% url 'timetableprogram:toplu' y.cozum.kimlik 'ogretmen' %}" style="--renk:#e83e8c;"{% if tur == 'ogretmen' and sayfa == 'toplu' %} class="aktif"{% endif %}>Tüm Öğretmenler</a>
+    <a href="{% url 'timetableprogram:toplu' y.cozum.kimlik 'sinif' %}" style="--renk:#fd7e14;"{% if tur == 'sinif' and sayfa == 'toplu' %} class="aktif"{% endif %}>Tüm Sınıflar</a>
+    <a href="{% url 'timetableprogram:toplu' y.cozum.kimlik 'derslik' %}" style="--renk:#b45309;"{% if tur == 'derslik' and sayfa == 'toplu' %} class="aktif"{% endif %}>Tüm Derslikler</a>
+
+    <div class="gm-baslik">Kalite</div>
+    <a href="{% url 'timetableprogram:denetim' y.cozum.kimlik %}" style="--renk:#0dcaf0;"{% if sayfa == 'denetim' %} class="aktif"{% endif %}>Denetim Raporu</a>
+
+    {% if y.cozum.kabul_edildi %}
+    <div class="gm-baslik">E-Okul</div>
+    <a href="{% url 'eokul:onizleme' y.cozum.kimlik %}" style="--renk:#dc3545;"{% if sayfa == 'eokul' %} class="aktif"{% endif %}>E-Okul Aktarımı</a>
+
+    <div class="gm-baslik">Okul Yönetim</div>
+    <a href="{% url 'timetableprogram:yayina_al' y.cozum.kimlik %}" style="--renk:#198754;"{% if sayfa == 'yayin' %} class="aktif"{% endif %}>Sunucuya Yayınla</a>
+    {% endif %}
+  {% endif %}
+{% endif %}
+</nav>

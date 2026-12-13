@@ -1,0 +1,8 @@
+[Unit]
+Description=fetokul tam yedek (veritabanı + dosyalar) ve dış kopya
+
+[Service]
+Type=oneshot
+WorkingDirectory=@PROJE@
+ExecStart=@PROJE@/.venv/bin/python manage.py yedekle_calistir --tam --kopyala
+TimeoutStartSec=2h

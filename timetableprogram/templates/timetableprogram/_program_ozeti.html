@@ -1,0 +1,29 @@
+{# Program başlığı ve etiketleri (Okul Yönetim hp-ogretmen-bilgi düzeni). Bağlam: p #}
+<div class="hp-bilgi">
+  <span class="hp-adi">{{ p.ad }}</span>
+  <span class="hp-tur">{{ p.tur_adi }} programı</span>
+  {% if p.tur == "sinif" %}
+    {% if p.rehber_ogretmen %}<span class="hp-meta-chip hp-chip-rehber">Rehber Öğretmen: {{ p.rehber_ogretmen }}</span>
+    {% elif gorevler.egitim_yili %}<span class="hp-meta-chip hp-chip-gri">Rehber Öğretmen: atanmamış</span>{% endif %}
+  {% endif %}
+  <span class="hp-meta-chip hp-chip-ders">Ders Saati: {{ p.haftalik_saat }}</span>
+  <span class="hp-meta-chip hp-chip-gun">{{ p.gun_sayisi }} gün</span>
+  {% if p.tur == "derslik" %}
+    <span class="hp-meta-chip hp-chip-bosluk">Doluluk: %{{ p.doluluk }}</span>
+  {% else %}
+    <span class="hp-meta-chip hp-chip-bosluk">Boş pencere: {{ p.bosluk }}</span>
+    {% if p.ogle_pencere %}<span class="hp-meta-chip hp-chip-kirmizi" title="Öğle arasına bitişik pencere">Öğle penceresi: {{ p.ogle_pencere }}</span>{% endif %}
+  {% endif %}
+</div>
+{% if p.tur == "ogretmen" %}
+<div class="hp-bilgi hp-gorevler">
+  <span class="gorev-baslik">Görevler{% if gorevler.egitim_yili %} <small>({{ gorevler.egitim_yili }})</small>{% endif %}:</span>
+  {% if p.nobet %}<span class="hp-meta-chip hp-chip-nobet">Nöbet: {{ p.nobet_metni }}</span>
+  {% else %}<span class="hp-meta-chip hp-chip-gri">Nöbet: yok</span>{% endif %}
+  {% if p.rehberlik %}<span class="hp-meta-chip hp-chip-rehber">Sınıf Rehber Öğretmeni: {{ p.rehberlik|join:", " }}</span>
+  {% else %}<span class="hp-meta-chip hp-chip-gri">Sınıf Rehber Öğretmeni: yok</span>{% endif %}
+  {% if p.kulupler %}<span class="hp-meta-chip hp-chip-kulup">Sosyal Kulüp: {{ p.kulupler|join:", " }}</span>
+  {% else %}<span class="hp-meta-chip hp-chip-gri">Sosyal Kulüp: yok</span>{% endif %}
+  {% if not gorevler.egitim_yili %}<span class="help-text">Rehberlik ve kulüp bilgisi için Okul Yönetim verisi henüz alınmadı.</span>{% endif %}
+</div>
+{% endif %}

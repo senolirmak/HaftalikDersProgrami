@@ -1,0 +1,48 @@
+{% extends "timetablekopru/calisma_kabuk.html" %}
+{% block baslik %}Üretim ve İyileştirme{% endblock %}
+{% block govde %}
+  <div>
+    <h1 style="margin:0;font-size:22px;font-weight:700">Üretim ve İyileştirme</h1>
+    <p class="aciklama" style="margin-top:4px">Programı fet-cl ile üretin, bulunan çözümü iyileştirin. Onaylanan sonuçlar “Çözümler” sayfasına geçer.</p>
+  </div>
+  <nav class="moduller" aria-label="Üretim ve iyileştirme">
+    {% for m in moduller %}
+    <a class="modul{% if not m.url %} pasif{% endif %}" href="{{ m.url|default:'#' }}"{% if not m.url %} aria-disabled="true"{% endif %}>
+      <div class="ust"><span class="hap {{ m.sinif }}">{{ m.durum }}</span></div>
+      <div class="ad">{{ m.ad }}</div>
+      <div class="ac">{{ m.aciklama }}</div>
+    </a>
+    {% endfor %}
+  </nav>
+  <section class="kart tasma" aria-labelledby="asil">
+    <div class="kart-bas"><h2 id="asil" style="font-size:17px">Asıl Üretim</h2>
+      <span class="soluk" style="font-size:13px">Çalışmanın tek üretimi; iyileştirme bunun üzerinde yapılır</span></div>
+    {% if asil %}
+    <div class="r" style="padding:14px 18px;gap:14px">
+      <span class="g"><b>run_{{ asil.no }}</b> <span class="hap mavi">Asıl</span>
+        <small>{% if asil.baslangic %}{{ asil.baslangic|date:"d.m.Y H:i" }}{% endif %}{% if asil.secili_deneme %} · içe alınan deneme {{ asil.secili_deneme }}{% endif %}{% if asil.kabul_cozum %} · çözüm onaylandı{% endif %}</small></span>
+      <span class="hap {{ asil.sinif }}">{{ asil.get_durum_display }}</span>
+      <a class="btn kucuk" href="{% url 'timetablekopru:uretim' calisma.pk %}?run={{ asil.pk }}">Üretim</a>
+      {% if asil.secili_deneme %}<a class="btn kucuk ana" href="{% url 'timetablekopru:iyilestirme' calisma.pk asil.pk %}">İyileştir / Çatal Oluştur</a>{% endif %}
+    </div>
+    {% else %}<div class="r"><span class="g soluk">Henüz üretim yok. “Program Üret” ile asıl üretimi başlatın.</span></div>{% endif %}
+  </section>
+
+  <section class="kart tasma" aria-labelledby="catallar">
+    <div class="kart-bas"><h2 id="catallar" style="font-size:17px">Çatallar</h2>
+      <span class="soluk" style="font-size:13px">Aday üretimler: asıldan kilitle türeyen ya da sıfırdan üretilen. Her birinin kendi iyileştirmesi vardır; beğenilen asıl üretimin yerine geçirilir</span></div>
+    {% for r in catallar %}
+    <div class="r" style="padding:12px 18px;gap:14px">
+      <span class="g"><b>run_{{ r.no }}</b> <span class="hap gri">Çatal</span>
+        <small>{% if r.kaynak_calistirma %}run_{{ r.kaynak_calistirma.no }} kilitlerinden{% else %}sıfırdan aday{% endif %}{% if r.baslangic %} · {{ r.baslangic|date:"d.m.Y H:i" }}{% endif %}{% if r.secili_deneme %} · içe alınan deneme {{ r.secili_deneme }}{% endif %}{% if r.kabul_cozum %} · çözüm onaylandı{% endif %}</small></span>
+      <span class="hap {{ r.sinif }}">{{ r.get_durum_display }}</span>
+      <a class="btn kucuk" href="{% url 'timetablekopru:uretim' calisma.pk %}?run={{ r.pk }}">Üretim</a>
+      {% if r.secili_deneme %}<a class="btn kucuk" href="{% url 'timetablekopru:iyilestirme' calisma.pk r.pk %}">İyileştir</a>{% endif %}
+    </div>
+    {% empty %}<div class="r"><span class="g soluk">Çatal yok. “Program Üret” ile yeni aday üretin ya da asıl üretimi kilitleyip “Çatal oluştur” deyin.</span></div>{% endfor %}
+  </section>
+
+  {% if simulasyonlar or eski_sayisi %}
+  <p class="aciklama">{% if simulasyonlar %}{{ simulasyonlar|length }} nöbet simülasyonu{% endif %}{% if simulasyonlar and eski_sayisi %} · {% endif %}{% if eski_sayisi %}{{ eski_sayisi }} eski üretim arşivde (yerine geçilmiş){% endif %}.</p>
+  {% endif %}
+{% endblock %}

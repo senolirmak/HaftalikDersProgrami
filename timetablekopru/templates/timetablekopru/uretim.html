@@ -1,0 +1,149 @@
+{% extends "timetablekopru/base.html" %}
+{% block baslik %}Üretim{% endblock %}
+{% block sayfa_basligi %}Üretim{% endblock %}
+{% block ust_dugmeler %}
+<a class="btn" href="{% url 'timetablekopru:fet_indir' calisma.pk %}{% if aktif %}?run={{ aktif.pk }}{% endif %}" title="{% if aktif %}run_{{ aktif.no }} için fet-cl'e verilen hazır dosya{% else %}Çalışmanın güncel kaynak .fet'i{% endif %}">.fet Dosyasını İndir</a>
+<button class="btn ana" type="submit" form="baslat-form" style="padding:10px 18px"{% if uygulama_kilidi %} disabled title="Çalışma uygulandı ve kilitli; yeni üretim için Çözümler sayfasından uygulamayı geri alın ya da çalışmayı çatallayın"{% elif baska_calisan %} disabled title="run_{{ baska_calisan.no }} ({{ baska_calisan.calisma }}) sürüyor"{% endif %}>
+  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l14 8-14 8z"></path></svg>{% if asil %}Yeni aday üret{% else %}Üretimi başlat{% endif %}</button>
+{% endblock %}
+{% block icerik %}
+<main class="fk-ana yan">
+  <section class="dar" style="display:flex;flex-direction:column;gap:16px;flex:0 1 340px" aria-labelledby="on">
+    <div class="kart" style="padding:18px 20px">
+      <h2 id="on" style="margin-bottom:6px">Ön Kontrol</h2>
+      {% for k in kontroller %}
+      <div class="k">
+        {% if k.seviye == "ok" %}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B7A43" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"></path></svg>
+        {% elif k.seviye == "uyari" %}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.4" stroke-linecap="round"><path d="M12 7v6M12 17h.01"></path></svg>
+        {% else %}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A1F14" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"></path></svg>{% endif %}
+        <span>{{ k.metin }}</span></div>
+      {% endfor %}
+      <p class="aciklama" style="margin-top:8px">Ön kontrol gerekli koşulları denetler; geçmesi tam çözüm bulunacağını garanti etmez.</p>
+    </div>
+
+    <form method="post" id="baslat-form" class="kart ic"{% if asil %} onsubmit="return confirm('Asıl üretim (run_{{ asil.no }}) korunur. Yeni üretim aday (çatal) olarak başlar; iyileştirip beğenirseniz İyileştirmeler sayfasından asıl üretimin yerine geçirebilirsiniz.')"{% endif %}>
+      {% csrf_token %}<input type="hidden" name="islem" value="baslat">
+      <h2>fet-cl Ayarları</h2>
+      <div class="izgara2">
+        <label class="alan">Zaman sınırı (sn)<input type="number" name="sure" min="10" max="7200" value="{{ p.sure }}" oninput="komutGuncelle()"></label>
+        <label class="alan">Paralel deneme<input type="number" name="paralel" min="1" max="16" value="{{ p.paralel }}"></label>
+        <label class="alan">HTML çıktı düzeyi<select name="html" oninput="komutGuncelle()"><option value="0"{% if not p.html %} selected{% endif %}>0 – yalnızca XML</option><option value="2"{% if p.html %} selected{% endif %}>2 – HTML tablolar</option></select></label>
+        <label class="alan">Rastgele tohum<select name="tohum"><option value="otomatik">Otomatik</option><option value="sabit"{% if p.tohum == "sabit" %} selected{% endif %}>Sabit (tekrarlanabilir)</option></select></label>
+      </div>
+      <label class="onay" style="font-size:13px"><input type="checkbox" name="hatalara_ragmen" value="1"> Hazırlama hatalarına rağmen fet-cl'i çalıştır</label>
+      <pre class="komut" id="komut">{{ komut }}</pre>
+    </form>
+  </section>
+
+  <section class="genis" style="display:flex;flex-direction:column;gap:16px" aria-labelledby="cal">
+    {% if aktif %}
+    <div class="kart ic">
+      <div class="satir" style="justify-content:space-between;align-items:baseline">
+        <h2 id="cal"><span id="durum-ad">{{ aktif.get_durum_display }}</span> · run_{{ aktif.no }} · {{ aktif.parametreler.paralel }} deneme{% if aktif.kaynak_calistirma %} · run_{{ aktif.kaynak_calistirma.no }} kilitleriyle{% endif %}{% if aktif.parametreler.nobetsiz %} · <span class="hap mavi" title="Nöbet kuralları olmadan; Özel Ayarlar'da nöbet dağıtımına ders yoğunluğu kaynağı">nöbet simülasyonu</span>{% endif %}</h2>
+        {% if aktif.durum == "suruyor" or aktif.durum == "bekliyor" %}
+        <form method="post" class="satir-ici" id="durdur">{% csrf_token %}<input type="hidden" name="islem" value="durdur"><input type="hidden" name="run" value="{{ aktif.pk }}"><button class="btn kucuk tehlike">Durdur</button></form>
+        {% endif %}
+      </div>
+      <div class="ilerleme" id="ilerleme">
+        {% if ilerleme %}
+        <div class="cubuk" role="img" aria-label="Süre yüzde {{ ilerleme.yuzde }}"><div class="{{ ilerleme.renk }}" style="width:{{ ilerleme.yuzde }}%"></div></div>
+        <div class="satir" style="justify-content:space-between;font-size:13px"><span id="ilerleme-ozet">{{ ilerleme.ozet }}</span><span id="ilerleme-etiket" style="font-variant-numeric:tabular-nums">{{ ilerleme.etiket }}</span></div>
+        {% else %}<span class="soluk" style="font-size:13px">Hazırlanıyor…</span>{% endif %}
+      </div>
+      <pre class="gunluk" id="gunluk">{{ gunluk }}</pre>
+      {% if aktif.metrikler.hazirlama.hatalar %}
+      <div class="bilgi-kutu hata kucuk"><span><b>Hazırlama hataları:</b><br>{% for h in aktif.metrikler.hazirlama.hatalar %}{{ h }}<br>{% endfor %}</span></div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="kart tasma">
+      <div class="kart-bas" style="padding:14px 20px"><h2>Sonuçlar</h2>
+        {% if aktif %}<span class="hap mavi" title="Üzerinde çalışılan üretim">run_{{ aktif.no }} · {{ aktif.get_rol_display }}</span>{% endif %}</div>
+      <div class="tablo-kutu">
+        <table class="fk-t" style="min-width:560px">
+          <thead><tr><th>Deneme</th><th>Yerleşen</th><th>Öğretmen boşluğu</th><th>Yumuşak ihlal</th><th>Nöbet uygunluğu</th><th></th></tr></thead>
+          <tbody id="sonuclar">
+          {% if guncel and guncel.degisti %}
+            <tr class="secili" style="background:var(--acik-mavi)">
+              <td style="font-weight:600">run_{{ aktif.no }} / {{ guncel.ad }} <span class="hap ok" style="font-size:11px;padding:2px 7px">iyileştirilmiş (güncel)</span>{% if uygulama and uygulama.calistirma_id == aktif.pk %} <span class="hap mavi" style="font-size:11px;padding:2px 7px">Uygulandı</span>{% endif %}</td>
+              <td>{{ guncel.o.yerlesen }}/{{ guncel.o.toplam }}</td>
+              <td>{{ guncel.o.bosluk }} saat{% if guncel.o.bosluk4 %} <small class="soluk">({{ guncel.o.bosluk4 }} öğr. 4+)</small>{% endif %}</td><td>{{ guncel.o.yumusak }}</td>
+              <td class="{% if guncel.o.nobet_gun and guncel.o.nobet_uygun == guncel.o.nobet_gun %}renk-ok{% elif guncel.o.nobet_gun %}renk-uyari{% endif %}">{% if guncel.o.nobet_gun %}{{ guncel.o.nobet_uygun }}/{{ guncel.o.nobet_gun }} gün{% else %}–{% endif %}</td>
+              <td><a href="{% url 'timetablekopru:iyilestirme' calisma.pk aktif.pk %}" style="font-weight:600;text-decoration:none;font-size:13px">İncele →</a></td>
+            </tr>
+          {% endif %}
+          {% for d in denemeler %}
+            <tr{% if aktif.secili_deneme == d.ad %} class="secili"{% endif %}>
+              <td style="font-weight:600">run_{{ aktif.no }} / {{ d.ad }}{% if d.onerilen %} <span class="hap ok" title="Ham ölçütlere göre en iyi deneme (zorunlu ihlal, nöbet uygunluğu, yumuşak ihlal, 4+ boşluk, toplam boşluk). İyileştirme sonrası sonucun garantisi değildir.">Önerilen</span>{% endif %}</td>
+              {% if d.durum == "suruyor" %}<td data-canli="{{ d.ad }}" style="font-variant-numeric:tabular-nums">{% if d.canli %}{{ d.yerlesen }}/{{ d.toplam }}{% else %}–/{{ d.toplam }}{% endif %}{% if d.anlik is not None %} <small class="soluk">(şu an {{ d.anlik }})</small>{% endif %}</td><td colspan="3" class="soluk">Sürüyor…</td><td></td>
+              {% else %}
+              <td>{{ d.yerlesen }}/{{ d.toplam }}{% if d.ayni_ile %} <small class="soluk" title="Ölçütleri {{ d.ayni_ile }} ile aynı">= {{ d.ayni_ile }}</small>{% endif %}</td>
+              {% if d.durum == "bitti" %}
+                <td>{{ d.bosluk }} saat{% if d.bosluk4 %} <small class="soluk">({{ d.bosluk4 }} öğr. 4+)</small>{% endif %}</td><td>{{ d.yumusak }}</td>
+                <td class="{% if d.nobet_gun and d.nobet_uygun == d.nobet_gun %}renk-ok{% elif d.nobet_gun %}renk-uyari{% endif %}">{% if d.nobet_gun %}{{ d.nobet_uygun }}/{{ d.nobet_gun }} gün{% else %}–{% endif %}</td>
+              {% else %}
+                <td colspan="3" class="renk-uyari" style="font-weight:400">{{ d.timetable_durum }}{% if d.neden %} · olası neden: {{ d.neden }}{% endif %}</td>
+              {% endif %}
+              <td>{% if d.durum == "bitti" %}<form method="post" class="satir-ici"{% if degisen_sayisi or guncel.degisti %} onsubmit="return confirm('Bu üretimde {{ degisen_sayisi }} ders iyileştirmeyle/elle değişmiş. İçe alırsanız bu değişiklikler tablodan silinir (onaylı çözüm varsa İyileştirmeler sayfasından geri yüklenebilir). Devam edilsin mi?')"{% endif %}>{% csrf_token %}<input type="hidden" name="islem" value="ice_al"><input type="hidden" name="run" value="{{ aktif.pk }}"><input type="hidden" name="deneme" value="{{ d.ad }}">
+                <button class="btn kucuk" style="font-weight:600;color:var(--mavi)!important;border:0;background:none">{% if aktif.secili_deneme == d.ad %}{% if guncel and guncel.degisti %}Ham Hâline Sıfırla{% else %}Yeniden İçe Al{% endif %}{% else %}İçe Al ve İncele →{% endif %}</button></form>
+                {% if aktif.secili_deneme == d.ad %}<a href="{% url 'timetablekopru:iyilestirme' calisma.pk aktif.pk %}" style="font-weight:600;text-decoration:none;font-size:13px">İncele →</a>{% endif %}{% endif %}</td>
+              {% endif %}
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="soluk">{% if aktif %}Henüz sonuç yok.{% else %}Henüz üretim yapılmadı. Ön kontrolü gözden geçirip "Üretimi başlat"a basın.{% endif %}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% for d in denemeler %}{% if d.yerlesmeyen %}
+      <details style="padding:10px 20px;border-top:1px solid var(--ince)"><summary style="cursor:pointer;font-size:13px">{{ d.ad }}: Yerleşmeyen Etkinlikler</summary>
+        <pre class="gunluk" style="margin-top:8px">{% for e in d.yerlesmeyen %}{{ e }}
+{% endfor %}</pre></details>
+      {% endif %}{% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block betik %}
+<script>
+function komutGuncelle() {
+  const f = document.getElementById("baslat-form"), k = document.getElementById("komut");
+  k.textContent = k.textContent.replace(/--timelimitseconds=\d+/, "--timelimitseconds=" + f.sure.value)
+                               .replace(/--htmllevel=\d/, "--htmllevel=" + f.html.value);
+}
+{% if aktif.durum == "suruyor" or aktif.durum == "bekliyor" %}
+(() => {
+  const url = "{% url 'timetablekopru:uretim_durum' calisma.pk aktif.pk %}";
+  const g = document.getElementById("gunluk");
+  let son = null;
+  const tazele = () => fetch(url).then(r => r.json()).then(j => {
+    g.textContent = j.gunluk; g.scrollTop = g.scrollHeight;
+    document.getElementById("durum-ad").textContent = j.durum_ad;
+    const il = j.ilerleme, kutu = document.getElementById("ilerleme");
+    if (il) {
+      const ozet = document.getElementById("ilerleme-ozet");
+      if (!ozet) { location.reload(); return; }
+      const ic = kutu.querySelector(".cubuk > div");
+      ic.style.width = il.yuzde + "%"; ic.className = il.renk;
+      ozet.textContent = il.ozet; document.getElementById("ilerleme-etiket").textContent = il.etiket;
+    }
+    for (const d of j.denemeler) {
+      const td = document.querySelector(`#sonuclar td[data-canli="${d.ad}"]`);
+      if (td && d.durum === "suruyor") {
+        td.textContent = (d.canli ? d.yerlesen : "–") + "/" + d.toplam + " ";
+        if (d.anlik !== null && d.anlik !== undefined) {
+          const s = document.createElement("small"); s.className = "soluk"; s.textContent = `(şu an ${d.anlik})`; td.append(s);
+        }
+      }
+    }
+    const ozet = j.denemeler.map(d => d.durum).join();
+    if (j.bitti || (son !== null && ozet !== son)) { location.reload(); return; }
+    son = ozet;
+    setTimeout(tazele, 2000);
+  }).catch(() => setTimeout(tazele, 6000));
+  tazele();
+})();
+{% endif %}
+</script>
+{% endblock %}

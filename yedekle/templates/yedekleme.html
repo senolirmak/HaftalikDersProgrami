@@ -1,0 +1,81 @@
+{% extends "haftalik_program_kok.html" %}
+{% comment %}Yedekleme: veritabanı yedeği al, listele, indir, geri yükle, sil. Çalışmaya bağlı değil (kök adres). GERİ ana sayfaya döner.
+Bağlam: yedekler, motor, dizin, konteyner, toplam_boyut.{% endcomment %}
+{% block program_baslik %}Yedekleme{% endblock %}
+{% block program_geri_url %}{% url 'timetablekopru:baslangic' %}{% endblock %}
+{% block program_geri_url2 %}{% url 'timetablekopru:baslangic' %}{% endblock %}
+{% block program_geri_etiket %}GERİ{% endblock %}
+{% block program_sayfa_basligi %}Veritabanı Yedekleme{% endblock %}
+{% block program_icerik %}
+  <section class="kart ic" style="gap:14px">
+    <p class="aciklama" style="margin:0">Çalışan veritabanı (<b>{% if motor == "postgresql" %}PostgreSQL · kapsayıcı {{ konteyner }}{% else %}SQLite{% endif %}</b>)
+      sıkıştırılmış dosya olarak <code>{{ dizin }}</code> altına yedeklenir. Yedekler indirilebilir; seçilen yedek geri yüklenebilir.</p>
+    <form method="post" style="margin:0">{% csrf_token %}
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn ana ok" name="islem" value="al" type="submit">Veritabanı Yedeği Al</button>
+        <button class="btn ana" name="islem" value="tam" type="submit">Tam Yedek Al</button>
+      </div>
+    </form>
+    <small class="soluk">Tam yedek: veritabanı + {{ dosyalar|join:", " }} (içinde <code>.env</code> parolaları var; yedeği güvenli yerde tutun).</small>
+  </section>
+
+  <section class="kart ic" style="gap:10px" aria-label="Zamanlama ve kopya">
+    <h2 style="font-size:17px;margin:0">Zamanlama ve Dış Kopya</h2>
+    <div class="satir" style="gap:6px 12px;flex-wrap:wrap">
+      <span class="hap {% if zamanlayici.etkin %}ok{% else %}gri{% endif %}">Zamanlayıcı: {% if zamanlayici.etkin %}açık{% else %}kapalı{% endif %}</span>
+      {% if zamanlayici.sonraki %}<small class="soluk">sonraki çalışma: {{ zamanlayici.sonraki }}</small>{% endif %}
+      {% if not zamanlayici.etkin %}<small class="soluk">Kurulum: <code>linux/yedek_zamanlayici_kur.sh</code></small>{% endif %}
+    </div>
+    {% if durum.yedek %}<small class="soluk">Son yedek ({{ durum.yedek.zaman }}):
+      {% if durum.yedek.sonuc.hata %}<b style="color:#dc3545">{{ durum.yedek.sonuc.hata }}</b>{% else %}{{ durum.yedek.sonuc.ad }}{% endif %}</small>{% endif %}
+    {% for h in kopya_hedefleri %}
+      <small>Kopya hedefi: <b>{{ h.1 }}</b> <span class="soluk">({% if h.0 == "dizin" %}USB / bağlı disk{% else %}ağdaki bilgisayar, rsync{% endif %})</span></small>
+    {% empty %}
+      <small class="soluk">Kopya hedefi tanımlı değil. <code>.env</code> içine <code>YEDEK_KOPYA_DIZINI=/media/…/USB/fetokul_yedek</code> (var olan dizin)
+        ve/veya <code>YEDEK_KOPYA_SSH=kullanici@bilgisayar:/yedek/fetokul</code> yazın.</small>
+    {% endfor %}
+    {% if durum.kopya %}{% for r in durum.kopya.sonuc %}
+      <small class="soluk">Son kopya ({{ durum.kopya.zaman }}) · {{ r.hedef }}:
+        {% if r.hata %}<b style="color:#dc3545">{{ r.hata }}</b>{% else %}{{ r.kopyalanan }} yedek kopyalandı{% endif %}</small>
+    {% endfor %}{% endif %}
+    {% if kopya_hedefleri %}<form method="post" style="margin:0">{% csrf_token %}
+      <button class="btn kucuk" name="islem" value="kopyala" type="submit">Şimdi Kopyala</button></form>{% endif %}
+  </section>
+
+  <section class="kart tasma" aria-labelledby="y-liste">
+    <div class="kart-bas"><h2 id="y-liste" style="font-size:17px">Yedekler</h2>
+      <span class="soluk" style="font-size:13px">{{ yedekler|length }} dosya · {{ toplam_boyut|filesizeformat }} · her türden son {{ sakla }} yedek tutulur</span></div>
+    <form method="post" style="display:flex;gap:8px;align-items:center;padding:10px 18px;margin:0;border-bottom:1px solid var(--ince)">{% csrf_token %}
+      <label class="soluk" style="font-size:13px">Her türden en yeni
+        <input type="number" name="sakla" value="{{ sakla }}" min="1" style="width:64px;padding:4px 6px;font:inherit;border:1px solid var(--girdi-k);border-radius:8px"> yedek kalsın</label>
+      <button class="btn kucuk gri" name="islem" value="temizle" type="submit"
+              onclick="return confirm('Daha eski yedek dosyaları silinecek. Devam edilsin mi?')">Eskileri Temizle</button>
+    </form>
+    {% for y in yedekler %}
+    <div class="r" style="padding:12px 18px;gap:12px;flex-wrap:wrap">
+      <span class="g"><b>{{ y.zaman|date:"d.m.Y H:i:s" }}</b><small>{{ y.ad }} · {{ y.boyut|filesizeformat }} · {{ y.tur }}</small></span>
+      <span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <a class="btn kucuk" href="{% url 'yedekle:yedek_indir' y.ad %}">İndir</a>
+        <form method="post" style="margin:0">{% csrf_token %}<input type="hidden" name="ad" value="{{ y.ad }}">
+          <button class="btn kucuk gri" name="islem" value="dogrula" type="submit">Doğrula</button></form>
+        <form method="post" style="display:flex;gap:6px;margin:0;align-items:center">{% csrf_token %}
+          <input type="hidden" name="ad" value="{{ y.ad }}">
+          <input type="text" name="onay" placeholder="YÜKLE yazın" size="10" autocomplete="off"
+                 style="padding:6px 8px;font:inherit;border:1px solid var(--girdi-k);border-radius:8px">
+          <button class="btn kucuk uyari" name="islem" value="yukle" type="submit"
+                  onclick="return confirm('Bu yedek GERİ YÜKLENECEK: şu anki tüm veri değiştirilir (önce otomatik bir yedeği alınır). Devam edilsin mi?')">Geri Yükle</button>
+          <button class="btn kucuk tehlike" name="islem" value="sil" type="submit"
+                  onclick="return confirm('Bu yedek dosyası silinsin mi?')">Sil</button>
+        </form>
+      </span>
+    </div>
+    {% empty %}
+    <div class="r"><span class="g soluk">Henüz yedek yok.</span></div>
+    {% endfor %}
+  </section>
+
+  <section class="kart ic" style="gap:6px">
+    <small class="soluk">Geri yükleme mevcut veriyi yedekteki hâle getirir; işlemden önce otomatik olarak bir yedek daha alınır ve listede görünür.
+      Çalışan üretim/iyileştirme işi varsa bitmesini bekleyin. Yedek türü çalışan motora uymalıdır.</small>
+  </section>
+{% endblock %}

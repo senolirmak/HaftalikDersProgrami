@@ -1,0 +1,16 @@
+{% extends "timetableprogram/base.html" %}
+{% block baslik %}Tüm {{ tur_cogul }} · {{ y.cozum.calisma }}{% endblock %}
+{% block icerik %}
+<div class="flex-between mb-20 yazdirma-yok">
+  <h2 class="page-title">{{ tur_adi }} Programları — Toplu Yazdırma <small>{{ y.cozum.calisma }}</small></h2>
+  <button class="btn btn-primary btn-lg" onclick="window.print()">Yazdır ({{ programlar|length }} sayfa)</button>
+</div>
+<p class="help-text yazdirma-yok">Her {{ tur_adi|lower }} ayrı sayfaya (A4 yatay) basılır.</p>
+{% for p in programlar %}
+  <section class="hp-kart sayfa">
+    {% include "timetableprogram/_program_ozeti.html" %}
+    {% include "timetableprogram/_program_tablosu.html" %}
+    {% include "timetableprogram/_lejant.html" %}
+  </section>
+{% endfor %}
+{% endblock %}

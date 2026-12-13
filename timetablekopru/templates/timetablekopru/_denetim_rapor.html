@@ -1,0 +1,12 @@
+<section class="kart ic">
+  <h2 class="{% if rapor.hatalar %}renk-hata{% else %}renk-ok{% endif %}">{% if rapor.hatalar %}✗ {{ rapor.hatalar|length }} Zorunlu Kural İhlali{% else %}✓ Zorunlu Kural İhlali Yok{% endif %}</h2>
+  <table class="fk-t" style="max-width:760px">{% for k, v in rapor.ozet.items %}<tr><td>{{ k }}</td><td><strong>{{ v }}</strong></td></tr>{% endfor %}</table>
+</section>
+{% if rapor.hatalar %}
+<section class="kart ic"><h2>Zorunlu İhlaller</h2>
+  <ul style="margin:0;padding-left:18px;color:var(--hata);font-size:14px;line-height:1.6">{% for h in rapor.hatalar %}<li>{{ h }}</li>{% endfor %}</ul></section>
+{% endif %}
+{% if rapor.bilgiler %}
+<details class="kart ic"{% if not rapor.hatalar %} open{% endif %}><summary style="cursor:pointer;font-weight:600">Yumuşak İhlaller ve Bilgiler ({{ rapor.bilgiler|length }})</summary>
+  <ul style="margin:8px 0 0;padding-left:18px;color:var(--koyu-ikincil);font-size:14px;line-height:1.6">{% for b in rapor.bilgiler %}<li>{{ b }}</li>{% endfor %}</ul></details>
+{% endif %}

@@ -1,0 +1,56 @@
+{% extends "timetablekopru/calisma_kabuk.html" %}
+{% block baslik %}Çözümler{% endblock %}
+{% block govde %}
+  <div>
+    <h1 style="margin:0;font-size:22px;font-weight:700">Çözümler</h1>
+    <p class="aciklama" style="margin-top:4px">“{{ calisma.ad }}” çalışmasında üretim veya iyileştirme sonucu bulunup onaylanan çözümler.</p>
+  </div>
+  {% if uygulama %}
+  <div class="bilgi-kutu ok" role="status">
+    <span><b>Uygulanan çalışma</b> · {{ uygulama.uygulama_tarihi|date:"d.m.Y H:i" }} · run_{{ uygulama.calistirma.no|default:"?" }}
+      {% if uygulama.aktif %}· bu dönemin güncel programı{% else %}· pasif (yerine yenisi uygulandı){% endif %}.
+      Çalışma kilitli: veri, kısıt, atama ve üretim değiştirilemez.</span>
+    {% if uygulama.aktif %}<a class="btn kucuk ana" href="{% url 'timetablekopru:whatsapp_gonder' calisma.pk %}">WhatsApp ile Gönder</a>{% endif %}
+
+  </div>
+  {% endif %}
+  <section class="kart tasma" aria-labelledby="oz">
+    <div class="kart-bas"><h2 id="oz" style="font-size:17px">Onaylanan Çözümler</h2><span class="soluk" style="font-size:13px">Yalnız asıl üretim uygulanır; onaylanan çatal asıl üretimin yerine geçer</span></div>
+    {% for r in cozumlu %}
+    <div class="r" style="padding:14px 18px;gap:14px">
+      <span class="g"><b>run_{{ r.no }}</b> · {{ r.get_rol_display }}{% if r.secili_deneme %} · deneme {{ r.secili_deneme }}{% endif %}
+        <small>{{ r.cozum.tarih|date:"d.m.Y H:i" }} · {{ r.cozum.kimlik }}</small>
+        {% if r.kural_fark is None %}<small class="soluk">Kural kaydı yok (kayıt öncesi üretim)</small>
+        {% elif r.kural_fark %}<small style="color:#B45309" title="{{ r.kural_fark|join:'; ' }}">Kurallar çalışmadakinden farklı ({{ r.kural_fark|length }})</small>
+        {% else %}<small class="soluk">Kurallar çalışmadakiyle aynı</small>{% endif %}</span>
+      <a class="btn kucuk" href="{% url 'timetableprogram:liste' r.cozum.kimlik 'ogretmen' %}?rapor={{ calisma.pk }}&kaynak=cozumler">Öğretmen</a>
+      <a class="btn kucuk" href="{% url 'timetableprogram:liste' r.cozum.kimlik 'sinif' %}?rapor={{ calisma.pk }}&kaynak=cozumler">Sınıf</a>
+      <a class="btn kucuk" href="{% url 'timetableprogram:liste' r.cozum.kimlik 'derslik' %}?rapor={{ calisma.pk }}&kaynak=cozumler">Derslik</a>
+      <a class="btn kucuk" href="{% url 'timetableprogram:denetim' r.cozum.kimlik %}?rapor={{ calisma.pk }}&kaynak=cozumler">Denetim Raporu</a>
+      <form method="post" action="{% url 'timetablekopru:cozum_duzenle' calisma.pk %}" style="margin:0;display:flex;gap:4px">
+        {% csrf_token %}<input type="hidden" name="calistirma" value="{{ r.pk }}"><input name="not_metni" value="{{ r.kabul_notu }}" maxlength="200" placeholder="Not / etiket" aria-label="Çözüm notu" style="width:150px"><button class="btn kucuk ok" type="submit">Kaydet</button></form>
+      {% if not uygulama or uygulama.calistirma_id != r.pk %}<form method="post" action="{% url 'timetablekopru:cozum_sil' calisma.pk %}" style="margin:0" onsubmit="return confirm('run_{{ r.no }} çözümü silinsin mi? Klasörü geri alınabilir şekilde ayrı bir yere taşınır.')">
+        {% csrf_token %}<input type="hidden" name="calistirma" value="{{ r.pk }}"><button class="btn kucuk tehlike" type="submit">Sil</button></form>{% endif %}
+      <form method="post" action="{% url 'timetablekopru:cozum_yeni_calisma' calisma.pk %}" style="margin:0" onsubmit="return confirm('run_{{ r.no }} çözümünden, üretildiği kurallarla yeni bir çalışma oluşturulsun mu? Bu çalışma ve çözümü değişmez.')">
+        {% csrf_token %}<input type="hidden" name="calistirma" value="{{ r.pk }}"><button class="btn kucuk" type="submit">Yeni Çalışma Olarak Çatalla</button></form>
+      {% if uygulama %}<button class="btn kucuk" type="button" disabled title="Çalışma uygulandı ve kilitli; önce uygulamayı geri alın">İyileştirmeye Al</button>
+      {% else %}<form method="post" action="{% url 'timetablekopru:cozum_iyilestir' calisma.pk %}" style="margin:0" onsubmit="return confirm('run_{{ r.no }} çözümü, üretimindeki kısıt ve nöbet ayarlarıyla iyileştirmeye alınsın mı? Tablo bu çözümün hâline getirilir (şimdiki hâl yedeklenir).')">
+        {% csrf_token %}<input type="hidden" name="calistirma" value="{{ r.pk }}"><button class="btn kucuk" type="submit">İyileştirmeye Al</button></form>{% endif %}
+      {% if uygulama and uygulama.calistirma_id == r.pk %}<span class="hap ok">Uygulanan</span>
+      {% elif not uygulama and r.rol == "asil" %}<form method="post" action="{% url 'timetablekopru:uygula' calisma.pk %}" style="margin:0" onsubmit="return confirm('run_{{ r.no }} çözümü uygulansın mı? Çalışma kilitlenir; aynı dönemin önceki uygulaması pasife alınır.')">
+        {% csrf_token %}<input type="hidden" name="calistirma" value="{{ r.pk }}"><button class="btn kucuk ana ok" type="submit">Uygula</button></form>{% endif %}
+    </div>
+    {% empty %}<div class="r"><span class="g soluk">Henüz onaylanmış çözüm yok. Üretim veya iyileştirme sonucunu “Üretim” ekranından onaylayın.</span></div>{% endfor %}
+  </section>
+  {% if bekleyen %}
+  <section class="kart tasma" aria-labelledby="bk">
+    <div class="kart-bas"><h2 id="bk" style="font-size:17px">Onay Bekleyen Sonuçlar</h2></div>
+    {% for r in bekleyen %}
+    <div class="r" style="padding:12px 18px;gap:14px">
+      <span class="g"><b>run_{{ r.no }}</b> · {{ r.get_rol_display }}<small>{{ r.bitis|date:"d.m.Y H:i" }}</small></span>
+      <a class="btn kucuk ana" href="{% url 'timetablekopru:uretim' calisma.pk %}?run={{ r.pk }}">İncele ve Onayla</a>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+{% endblock %}

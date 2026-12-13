@@ -1,0 +1,105 @@
+{% extends "timetablekopru/base.html" %}
+{% load timetablekopru_ek %}
+{% block baslik %}Haftalık program{% endblock %}
+{% block adim %}run_{{ r.no }} / {{ r.secili_deneme }}{% endblock %}
+{% block sayfa_basligi %}Haftalık program{% endblock %}
+{% block icerik %}
+{% include "timetablekopru/_kalite_seridi.html" %}
+<div class="fk-kabuk">
+{% include "timetablekopru/_iyilestirme_menu.html" %}
+<main class="fk-ana">
+  {% if secili_oneri %}<div class="bilgi-kutu mavi"><span>Öneri gösteriliyor: {{ secili_oneri.aciklama }}</span>
+    <a href="{% url 'timetablekopru:iyilestirme' calisma.pk r.pk %}">Önerilere dön →</a></span></div>{% endif %}
+<p class="aciklama">Tabloda bir dersi sürükleyip bırakın; çakışma ve kısıt kontrolü anında yapılır. Hedefte aynı şubenin aynı süreli dersi varsa yer değiştirirler. Kilit için derse çift tıklayın.</p>
+    <section class="kart ic" aria-labelledby="pr" id="program">
+      <form method="get" action="" class="satir" style="justify-content:space-between">
+        <label style="flex:1 1 200px"><span class="gizli">Program</span>
+          <select name="ad" onchange="this.form.submit()" style="font-weight:600">{% for x in adlar %}<option{% if x == ad %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+        <label><span class="gizli">Görünüm</span><select name="gorunum" onchange="this.form.ad.selectedIndex=-1;this.form.submit()" style="font-size:13px;padding:6px 10px">
+          <option value="ogretmen"{% if gorunum == "ogretmen" %} selected{% endif %}>Öğretmen programı</option>
+          <option value="sube"{% if gorunum == "sube" %} selected{% endif %}>Şube programı</option></select></label>
+      </form>
+      <h2 id="pr" class="gizli">{{ ad }}</h2>
+      <table class="prog" id="prog">
+        <thead><tr><th style="width:40px"></th>{% for g in calisma.gunler %}<th{% if tablo.nobet.gun == g %} class="nobet" title="Nöbet günü · {{ tablo.nobet.yer }}"{% endif %}>{{ gun_kisa|get_item:g|default:g }}{% if tablo.nobet.gun == g %}<span class="nobet-etiket">Nöbet</span>{% endif %}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for s in tablo.satirlar %}
+          <tr><th>{{ s.no }}</th>
+          {% for h in s.hucreler %}
+            {% if h.x %}
+              {% if h.x.ilk %}
+              <td class="l{% if h.oneri %} s{% endif %}{% if h.x.h.degisti %} degisti{% endif %}{% if h.gun == tablo.nobet.gun %} nobet{% endif %}" rowspan="{{ h.x.h.sure }}" data-gun="{{ h.gun }}" data-saat="{{ h.saat }}">
+                <span class="ders{% if h.x.h.kilitli %} kilit{% endif %}" draggable="{% if h.x.h.kilitli %}false{% else %}true{% endif %}" data-id="{{ h.x.h.etkinlik_id }}" title="#{{ h.x.h.etkinlik_id }} {{ h.x.h.ders }} · {{ h.x.h.ogretmenler }}{% if h.x.h.derslik %} · {{ h.x.h.derslik }}{% endif %}{% if h.x.h.kilitli %} · kilitli{% endif %}">
+                  {% if gorunum == "ogretmen" %}{{ h.x.h.sube|default:"—" }}{% else %}{{ h.x.h.ders|truncatechars:14 }}{% endif %}{% if h.x.h.kilitli %} <span class="kilit-ikon" aria-label="kilitli">🔒</span>{% endif %}
+                  <small>{% if gorunum == "ogretmen" %}{{ h.x.h.ders|truncatechars:14 }}{% else %}{{ h.x.h.ogretmenler|truncatechars:16 }}{% endif %}</small></span></td>
+              {% endif %}
+            {% elif h.kapali %}
+              <td class="b{% if h.gun == tablo.nobet.gun %} nobet{% endif %}" data-gun="{{ h.gun }}" data-saat="{{ h.saat }}">{% if h.gun in tablo.tam_kapali and forloop.parentloop.first %}Boş gün{% endif %}</td>
+            {% else %}
+              <td class="{% if h.oneri %}s{% endif %}{% if h.gun == tablo.nobet.gun %} nobet{% endif %}" data-gun="{{ h.gun }}" data-saat="{{ h.saat }}">{% if h.oneri %}← buraya{% endif %}</td>
+            {% endif %}
+          {% endfor %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="lejant">
+        <span><i style="background:var(--secili);border-color:#C9D9F2"></i>Ders</span>
+        <span><i style="background:var(--uyari-z);outline:2px solid #B45309;outline-offset:-2px"></i>Önerilen değişiklik</span>
+        <span><i style="background-image:repeating-linear-gradient(45deg,#FBEAE8 0 4px,#fff 4px 8px)"></i>Kapalı</span>
+        {% if tablo.nobet %}<span>Nöbet: {{ tablo.nobet.gun }} · {{ tablo.nobet.yer }}</span>{% endif %}
+        <span>🔒 Kilitli ({{ kilitli_sayisi }}/{{ toplam }})</span>
+      </div>
+      <div id="tasima-sonuc" class="bilgi-kutu kucuk mavi" hidden></div>
+      <div class="satir">
+        <form method="post" class="satir-ici">{% csrf_token %}<input type="hidden" name="islem" value="tumunu_kilitle"><input type="hidden" name="gorunum" value="{{ gorunum }}"><input type="hidden" name="ad" value="{{ ad }}"><button class="btn kucuk">Tümünü Kilitle</button></form>
+        <form method="post" class="satir-ici">{% csrf_token %}<input type="hidden" name="islem" value="kilit_kaldir"><input type="hidden" name="gorunum" value="{{ gorunum }}"><input type="hidden" name="ad" value="{{ ad }}"><button class="btn kucuk tehlike">Kilitleri Kaldır</button></form>
+        <a class="btn kucuk" href="{% url 'timetablekopru:fet_indir' calisma.pk %}?run={{ r.pk }}">Hazır .fet</a>
+      </div>
+      <details class="serbest-birak">
+        <summary style="cursor:pointer;font-size:13px"><b>Öğretmenleri serbest bırak</b> <span class="soluk">— kural değişikliğinden sonra yeniden üretim için</span></summary>
+        <form method="post" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+          {% csrf_token %}<input type="hidden" name="islem" value="serbest_birak"><input type="hidden" name="gorunum" value="{{ gorunum }}"><input type="hidden" name="ad" value="{{ ad }}">
+          <label class="alan">Öğretmenler <span class="soluk" style="font-weight:400">(Ctrl ile birden çok)</span>
+            <select name="sb_ogretmen" multiple size="6" required>{% for t in tum_ogretmenler %}<option{% if gorunum == "ogretmen" and t == ad %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+          <fieldset class="satir" style="gap:12px;border:0;padding:0;margin:0"><legend class="alan" style="padding:0">Günler <span class="soluk" style="font-weight:400">(boş: tüm günler)</span></legend>
+            {% for g in calisma.gunler %}<label class="onay" style="font-size:13px"><input type="checkbox" name="sb_gun" value="{{ g }}"> {{ g }}</label>{% endfor %}</fieldset>
+          <label class="onay" style="font-size:13px"><input type="checkbox" name="sb_sube" value="1" checked> Bu derslerin şubelerinin aynı günlerdeki dersleri de serbest kalsın (yer açılabilmesi için)</label>
+          <div class="satir" style="align-items:center"><button class="btn kucuk ana" type="submit">Kilitle, Seçilenleri Serbest Bırak</button></div>
+          <p class="aciklama">Tüm dersler kilitlenir, seçilen öğretmenlerin (gün seçildiyse o günlerdeki) dersleri açılır. Boş gün değişikliğinde eski ve yeni günü, nöbet günü değişikliğinde eski ve yeni nöbet gününü seçin. Haftalık boşluk sınırı daralıyorsa sınırı aşan öğretmenleri gün seçmeden ekleyin. Sonra kuralları değiştirip "Kilitle ve yeniden üret".</p>
+        </form>
+      </details>
+    </section>
+</main>
+</div>
+<form id="tasi-form" method="post" hidden>{% csrf_token %}<input type="hidden" name="islem" value="tasi"><input name="etkinlik"><input name="gun"><input name="saat"><input type="hidden" name="gorunum" value="{{ gorunum }}"><input type="hidden" name="ad" value="{{ ad }}"></form>
+<form id="kilit-form" method="post" hidden>{% csrf_token %}<input type="hidden" name="islem" value="hucre_kilit"><input name="etkinlik"></form>
+{% endblock %}
+{% block betik %}
+<style>.fk-ana table.prog{max-width:900px}</style>
+<script>
+(() => {
+  const t = document.getElementById("prog"), sonuc = document.getElementById("tasima-sonuc");
+  const tf = document.getElementById("tasi-form"), kf = document.getElementById("kilit-form");
+  const gonder = (f) => fetch(location.pathname, {method: "POST", body: new FormData(f), headers: {"x-requested-with": "fetch"}}).then(r => r.json());
+  let surukle = null;
+  t.addEventListener("dragstart", e => { const d = e.target.closest(".ders"); if (d) { surukle = d.dataset.id; e.dataTransfer.effectAllowed = "move"; } });
+  t.addEventListener("dragover", e => { const td = e.target.closest("td"); if (td && surukle) { e.preventDefault(); td.classList.add("hedef"); } });
+  t.addEventListener("dragleave", e => { const td = e.target.closest("td"); if (td) td.classList.remove("hedef"); });
+  t.addEventListener("drop", e => {
+    const td = e.target.closest("td"); if (!td || !surukle) return;
+    e.preventDefault(); td.classList.remove("hedef");
+    tf.etkinlik.value = surukle; tf.gun.value = td.dataset.gun; tf.saat.value = td.dataset.saat; surukle = null;
+    sonuc.hidden = false; sonuc.className = "bilgi-kutu kucuk mavi"; sonuc.textContent = "Denetleniyor…";
+    gonder(tf).then(j => {
+      sonuc.className = "bilgi-kutu kucuk " + (j.ok ? "ok" : "hata"); sonuc.textContent = j.mesaj;
+      if (j.ok) setTimeout(() => location.reload(), 700);
+    }).catch(() => tf.submit());
+  });
+  t.addEventListener("dblclick", e => {
+    const d = e.target.closest(".ders"); if (!d) return;
+    kf.etkinlik.value = d.dataset.id;
+    gonder(kf).then(() => location.reload());
+  });
+})();</script>
+{% endblock %}

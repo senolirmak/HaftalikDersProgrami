@@ -1,0 +1,15 @@
+{% extends "timetablekopru/base.html" %}
+{% block baslik %}Kullanıcı Girişi{% endblock %}
+{% block icerik %}
+<main style="max-width:380px;margin:56px auto;padding:0 16px">
+  <form method="post" class="kart ic" style="gap:14px">
+    {% csrf_token %}
+    <h2>Kullanıcı Girişi</h2>
+    {% if form.errors %}<div class="bilgi-kutu hata"><span>Kullanıcı adı ya da parola hatalı.</span></div>{% endif %}
+    <label>Kullanıcı adı<br><input type="text" name="username" autofocus required autocomplete="username" style="width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid var(--girdi-k);border-radius:8px"></label>
+    <label>Parola<br><input type="password" name="password" required autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid var(--girdi-k);border-radius:8px"></label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn ana ok" type="submit" style="justify-content:center">Giriş Yap</button>
+  </form>
+</main>
+{% endblock %}

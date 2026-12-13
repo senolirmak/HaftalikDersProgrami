@@ -1,0 +1,85 @@
+{% extends "timetablekopru/base.html" %}
+{% block baslik %}Okul Dersleri{% endblock %}
+{% block sayfa_basligi %}Okul Dersleri{% endblock %}
+{% block ust_dugmeler %}
+<form method="post" class="satir-ici" title="MEB haftalık ders çizelgesi bu sistemde yok: saatler mevcut atamalardan (şube başına en sık değer) hesaplanır. Boş düzeyler doldurulur.">
+  {% csrf_token %}<input type="hidden" name="islem" value="hesapla">
+  <button class="btn" type="submit">Saatleri Atamalardan Hesapla</button></form>
+<button class="btn ana ok" type="button" onclick="document.getElementById('yeni-ders').showModal()">+ Ders Ekle</button>
+{% endblock %}
+{% block icerik %}
+<main class="fk-ana" style="gap:16px">
+  <div class="sekmeler" role="tablist" aria-label="Sınıf düzeyi">
+    <a class="sekme{% if not duzey %} secili{% endif %}" role="tab" href="?">Tümü</a>
+    {% for z in duzeyler %}<a class="sekme{% if duzey == z %} secili{% endif %}" role="tab" href="?duzey={{ z }}">{{ z }}. sınıf</a>{% endfor %}
+  </div>
+
+  <section class="kart tasma" aria-label="Ders listesi">
+    <div class="tablo-kutu">
+      <table class="fk-t" style="min-width:880px">
+        <thead><tr><th>Ders</th><th>Kısa ad</th><th>Tür</th>{% for z in duzeyler %}<th class="n">{{ z }}</th>{% endfor %}<th>Blok yapısı</th><th>Derslik</th><th class="n">Atama</th><th></th></tr></thead>
+        <tbody>
+        {% for d in liste %}
+          {% if duzenle == d.pk %}
+          <tr class="yeni" id="d{{ d.pk }}"><td colspan="{{ duzeyler|length|add:7 }}">
+            <form method="post" style="display:flex;flex-direction:column;gap:12px">
+              {% csrf_token %}<input type="hidden" name="ders" value="{{ d.pk }}"><input type="hidden" name="duzey" value="{{ duzey|default:'' }}">
+              <div class="satir" style="justify-content:space-between"><b>{{ d.ad }}</b>
+                <span class="satir"><a class="btn kucuk gri" href="?{% if duzey %}duzey={{ duzey }}{% endif %}">Vazgeç</a><button class="btn ana kucuk ok" name="islem" value="kaydet">Kaydet</button></span></div>
+              <div class="satir" style="align-items:flex-end">
+                <label class="alan" style="flex:0 1 140px">Kısa ad<input name="kisa_ad" value="{{ d.kisa_ad }}" maxlength="30"></label>
+                <label class="alan" style="flex:0 1 160px">Tür<select name="tur">{% for k, ad in turler %}<option value="{{ k }}"{% if d.tur == k %} selected{% endif %}>{{ ad }}</option>{% endfor %}</select></label>
+                <label class="alan" style="flex:0 1 200px">Derslik<select name="derslik"><option value="">Sınıf (şubenin kendi)</option>{% for r in derslikler %}<option value="{{ r.pk }}"{% if d.derslik_id == r.pk %} selected{% endif %}>{{ r.ad }}{% if r.sanal %} (sanal){% endif %}</option>{% endfor %}</select></label>
+                <label class="onay" title="Bir şubeye birden çok öğretmen birlikte girer; FET'e tek etkinlik olarak gider"><input type="checkbox" name="ortak" value="1"{% if d.ortak %} checked{% endif %}> Ortak ders</label>
+              </div>
+              <div class="satir" style="align-items:flex-end">
+                {% for z, ds in d.hucreler %}
+                <fieldset style="border:1px solid var(--ince);border-radius:8px;padding:8px 10px;display:flex;gap:8px;margin:0">
+                  <legend class="alan" style="padding:0 4px">{{ z }}. sınıf</legend>
+                  <label class="alan">Saat<input type="number" name="saat_{{ z }}" min="0" max="20" value="{{ ds.haftalik_saat|default:'' }}" style="width:70px"></label>
+                  <label class="alan">Blok<input name="blok_{{ z }}" value="{{ ds.blok_yapisi|default:'' }}" placeholder="2+2+1" style="width:90px"></label>
+                </fieldset>
+                {% endfor %}
+              </div>
+              <label class="onay"><input type="checkbox" name="bloklari_uygula" value="1"> Saati tutan mevcut atamaların blok yapısını da bu düzeylere göre güncelle</label>
+            </form>
+          </td></tr>
+          {% else %}
+          <tr class="tik" id="d{{ d.pk }}" onclick="location.href='?{% if duzey %}duzey={{ duzey }}&{% endif %}duzenle={{ d.pk }}#d{{ d.pk }}'">
+            <td style="font-weight:600">{{ d.ad }}{% if d.ortak %} <span class="hap mavi" style="font-size:11px;padding:2px 7px">ortak</span>{% endif %}</td>
+            <td>{{ d.kisa_ad|default:"—" }}</td>
+            <td>{% if d.tur == "zorunlu" %}Zorunlu{% else %}<span class="renk-uyari" style="font-weight:400">{{ d.get_tur_display }}</span>{% endif %}</td>
+            {% for z, ds in d.hucreler %}<td class="n{% if duzey == z %}" style="font-weight:600{% endif %}">{% if ds and ds.haftalik_saat %}{{ ds.haftalik_saat }}{% else %}–{% endif %}</td>{% endfor %}
+            <td>{% if d.blok %}<span class="kod">{{ d.blok }}</span>{% else %}<span class="soluk">–</span>{% endif %}</td>
+            <td>{{ d.derslik.ad|default:"Sınıf" }}</td>
+            <td class="n soluk">{{ d.atama_sayisi }}</td>
+            <td>{% if not d.atama_sayisi %}<form method="post" class="satir-ici" onclick="event.stopPropagation()" onsubmit="return confirm('{{ d.ad }} silinsin mi?')">{% csrf_token %}<input type="hidden" name="ders" value="{{ d.pk }}"><button class="ikon-btn" name="islem" value="sil" aria-label="Dersi sil"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"></path></svg></button></form>{% endif %}</td>
+          </tr>
+          {% endif %}
+        {% empty %}
+          <tr><td colspan="{{ duzeyler|length|add:7 }}" class="soluk">Bu düzeyde ders yok.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="satir" style="gap:16px;align-items:stretch">
+    <div class="kart" style="flex:1 1 340px;padding:16px 20px;font-size:14px;line-height:1.5;color:var(--koyu-ikincil)">
+      <div style="font-weight:600;color:var(--metin);margin-bottom:4px">Blok yapısı</div>
+      "2+2+1" haftada iki çift saat ve bir tek saat demektir. FET'e her parça ayrı etkinlik olarak, aynı etkinlik grubunda gönderilir; parçalar arasında "farklı günlerde" kısıtı uygulanır.</div>
+    <div class="kart" style="flex:1 1 340px;padding:16px 20px;font-size:14px;line-height:1.5;color:var(--koyu-ikincil)">
+      <div style="font-weight:600;color:var(--metin);margin-bottom:4px">Haftalık saatler</div>
+      Saat alanları şube atamalarında varsayılan olarak kullanılır. MEB haftalık ders çizelgesi bu sistemde tanımlı olmadığından "Saatleri atamalardan hesapla" mevcut programdan çıkarır; okulun seçmeli ders tercihleri ayrıca girilir.</div>
+  </div>
+</main>
+
+<dialog id="yeni-ders" style="border:1px solid var(--kenar);border-radius:12px;padding:20px;max-width:420px;width:90%">
+  <form method="post" style="display:flex;flex-direction:column;gap:12px">
+    {% csrf_token %}<input type="hidden" name="islem" value="ekle">
+    <h2>Ders Ekle</h2>
+    <label class="alan">Ders adı (e-Okul yazımıyla)<input name="ad" required></label>
+    <div class="satir" style="justify-content:flex-end"><button class="btn gri" type="button" onclick="this.closest('dialog').close()">Vazgeç</button><button class="btn ana ok" type="submit">Ekle</button></div>
+  </form>
+</dialog>
+{% endblock %}

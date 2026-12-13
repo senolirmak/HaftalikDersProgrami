@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.pyc
+db.sqlite3
+.env
+/media/
+/staticfiles/
+/timetable_ciktilar/
+# e-Okul aktarım çalışma günlükleri (çalışma sırasında üretilir)
+/eokul_kayitlar/
+*.log
+db.sqlite3-journal
+
+# Okula özgü / kişisel veriler: depoya girmez
+/kurallar/*
+!/kurallar/kurallar.ornek.json
+/config/*.crt
+/config/*.pem
+/*.xlsx
+*.xlsx
+/db_kurulum_oncesi_*
+/.claude/settings.local.json

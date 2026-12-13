@@ -1,0 +1,262 @@
+{% extends "timetablekopru/base.html" %}
+{% load timetablekopru_ek %}
+{% block baslik %}Özel Ayarlar{% endblock %}
+{% block sayfa_basligi %}Özel Ayarlar{% endblock %}
+{% block ust_dugmeler %}<button class="btn ana ok" type="submit" form="ozel-form">Kaydet</button>{% endblock %}
+{% block icerik %}
+<main class="fk-ana yan">
+  <form method="post" id="ozel-form" style="display:contents">{% csrf_token %}<input type="hidden" name="islem" value="kaydet"></form>
+  <form method="post" id="tekil-sil" style="display:none">{% csrf_token %}<input type="hidden" name="islem" value="tekil_sil"></form>
+
+  {# ------------------------------------------------------------ akış sihirbazı #}
+  <section class="kart ic sihirbaz" style="flex:1 1 100%;min-width:0;padding:16px 20px;gap:12px" aria-labelledby="sh">
+    <div class="satir" style="justify-content:space-between;align-items:flex-start">
+      <div><h2 id="sh" style="font-size:17px">Ayar Akışı</h2>
+        <p class="aciklama" style="margin-top:4px">Ayarlar birbirini etkiler; üretimden önce bu sırayla ilerleyin. Cuma namazı, nöbet kuralları ve nöbet günleri dağıtımın girdisidir; yoğunluk simülasyonu dağıtıma yol gösterir; tekil eşleştirme FET'in takıldığı 1 saatlik dersleri önceden bağlar. Bir girdi değişince sonraki adımın durumu yeniden hesaplanır.</p></div>
+      {% if sh.siradaki %}<a class="btn ana" href="#{{ sh.siradaki.id }}" style="white-space:nowrap">Sıradaki: {{ sh.siradaki.no }} · {{ sh.siradaki.ad }} →</a>
+      {% else %}<a class="btn ana" href="{% url 'timetablekopru:uretim' calisma.pk %}" style="white-space:nowrap">Hazır · Üretime Geç →</a>{% endif %}
+    </div>
+    <ol class="adimlar">
+      {% for a in sh.liste %}
+      <li class="adim d-{{ a.durum }}{% if a.aktif %} aktif{% endif %}"><a href="#{{ a.id }}">
+        <span class="adim-no">{% if a.durum == "tamam" %}✓{% else %}{{ a.no }}{% endif %}</span>
+        <span class="adim-metin"><b>{{ a.ad }}</b><small>{{ a.etiket }} · {{ a.ozet }}</small></span></a></li>
+      {% endfor %}
+      <li class="adim d-son"><a href="{% url 'timetablekopru:uretim' calisma.pk %}"><span class="adim-no">→</span><span class="adim-metin"><b>Üretim</b><small>ön kontrol ve fet-cl</small></span></a></li>
+    </ol>
+  </section>
+
+  {# ------------------------------------------------------------ 1 Cuma namazı #}
+  {% with a=sh.ad.cuma %}
+  <section class="kart ic" style="flex:1 1 340px;min-width:0;padding:20px;gap:14px" aria-labelledby="cn" id="cuma">
+    <div class="satir" style="justify-content:space-between;align-items:flex-start">
+      <div><h2 id="cn" style="font-size:17px"><span class="adim-rozet d-{{ a.durum }}">{{ a.no }}</span> Cuma namazına giden personel</h2>
+        <p class="aciklama" style="margin-top:4px">Seçili personele {{ ca.gun }} günü namaz saatine denk gelen derslerde ders konmaz.</p></div>
+      <label class="onay" style="white-space:nowrap"><input type="checkbox" name="cuma_aktif" value="1" form="ozel-form"{% if ca.aktif %} checked{% endif %}> Açık</label>
+    </div>
+    <div class="izgara-esnek">
+      <label class="alan">Kapalı ders saatleri<select name="cuma_saatler" form="ozel-form">
+        {% with secili=ca.kapali_saatler|join:"," %}
+        {% for s in saat_secenekleri %}{% with d=s|join:"," %}<option value="{{ d }}"{% if d == secili %} selected{% endif %}>{{ s.0 }}. ve {{ s.1 }}. ders</option>{% endwith %}{% endfor %}
+        {% for s in calisma.saat_nolari %}{% with d=s|stringformat:"s" %}<option value="{{ d }}"{% if d == secili %} selected{% endif %}>yalnız {{ s }}. ders</option>{% endwith %}{% endfor %}
+        {% endwith %}</select></label>
+      <label class="alan">Geçerlilik<select name="gecerlilik" form="ozel-form">{% for k, ad in ca.GECERLILIK %}<option value="{{ k }}"{% if ca.gecerlilik == k %} selected{% endif %}>{{ ad }}{% if k == "kis" %} (Kasım–Mart){% endif %}</option>{% endfor %}</select></label>
+    </div>
+    <label class="alan">Namaza gidenlere {{ ca.gun }} nöbeti<select name="namaz_cuma" form="ozel-form">
+      {% for k, ad in na.NAMAZ_CUMA %}<option value="{{ k }}"{% if na.namaz_cuma == k %} selected{% endif %}>{{ ad }}{% if k == "yumusak" %} (yumuşak){% elif k == "kesin" %} (kesin){% endif %}</option>{% endfor %}</select></label>
+    <p class="aciklama" style="margin-top:-6px">Yumuşak: dağıtım {{ ca.gun }} gününden kaçınır, başka gün bulamazsa verir. Nöbet günü {{ ca.gun }} olsa da namaz saatleri kapalı kalır ve o saatlerde boş nöbetçi sayılmaz.</p>
+    <div class="liste-cerceve" style="max-height:420px;overflow-y:auto">
+      <div class="bas"><span>Personel</span><span>{{ ca.gun }} {{ ca.kapali_saatler|join:"–" }}. ders{% if not cakisma_var %} (program yok){% endif %}</span></div>
+      {% for o in erkekler %}
+      <label><span class="satir" style="gap:8px"><input type="checkbox" name="cuma" value="{{ o.pk }}" form="ozel-form"{% if o.gider %} checked{% endif %} style="width:18px;height:18px"><input type="hidden" name="cuma_gosterilen" value="{{ o.pk }}" form="ozel-form"> {{ o.ad }}</span>
+        {% if not cakisma_var %}<span class="soluk" style="font-size:13px">–</span>{% elif o.cakisma %}<span class="renk-uyari" style="font-size:13px">{{ o.cakisma }} çakışma</span>{% else %}<span class="renk-ok" style="font-size:13px;font-weight:400">Boş</span>{% endif %}</label>
+      {% endfor %}
+    </div>
+    <details><summary style="cursor:pointer;font-size:13px">Listede Olmayan Birini Ekle</summary>
+      <select name="cuma" form="ozel-form" style="margin-top:8px"><option value="">—</option>{% for o in digerleri %}<option value="{{ o.pk }}">{{ o.ad }}</option>{% endfor %}</select></details>
+    <p class="aciklama">FET'e "uygun olmadığı zamanlar" olarak gönderilir (öğretmenin diğer kapalı saatleriyle tek kısıtta); Kısıtlar ekranında ayrı satır olarak görünür. Liste Okul Yönetim'de erkek kayıtlı personeli gösterir. Çakışma, son incelenen programa göredir.</p>
+    <div class="adim-alt"><button class="btn ok" type="submit" form="ozel-form">Kaydet</button>{% if a.sonraki %}<a href="#{{ a.sonraki.id }}">Sonraki: {{ a.sonraki.no }} · {{ a.sonraki.ad }} →</a>{% endif %}</div>
+  </section>
+  {% endwith %}
+
+  {# ------------------------------------------------------------ 2 Nöbet kuralları #}
+  {% with a=sh.ad.kurallar %}
+  <section class="kart ic" style="flex:2 1 600px;min-width:0;padding:20px;gap:16px" aria-labelledby="nb" id="kurallar">
+    <div class="satir" style="justify-content:space-between;align-items:flex-start">
+      <div><h2 id="nb" style="font-size:17px"><span class="adim-rozet d-{{ a.durum }}">{{ a.no }}</span> Nöbet kuralları</h2>
+        <p class="aciklama" style="margin-top:4px">Program üretilirken her gün yeterli nöbetçi öğretmen okulda olacak şekilde ders yerleştirilir: nöbet gününde kapalı saatler kalkar, en az–en fazla ders sınırı ve her saatte boş nöbetçi şartı uygulanır.</p></div>
+      <label class="onay" style="white-space:nowrap"><input type="checkbox" name="nobet_aktif" value="1" form="ozel-form"{% if na.aktif %} checked{% endif %}> Üretimde uygula</label>
+    </div>
+    <div class="izgara4 alta-hizali">
+      <label class="alan">Günlük nöbetçi sayısı<input type="number" name="gunluk_nobetci" min="1" max="40" value="{{ na.gunluk_nobetci }}" form="ozel-form"></label>
+      <label class="alan">Nöbet günü en az ders<input type="number" name="min_ders" min="0" max="8" value="{{ na.min_ders }}" form="ozel-form"></label>
+      <label class="alan">Nöbet günü en çok ders<input type="number" name="max_ders" min="0" max="8" value="{{ na.max_ders }}" form="ozel-form"></label>
+      <label class="alan" title="Nöbet gününün her ders saatinde en az bu kadar nöbetçi derste olmasın">Her saatte boş nöbetçi<input type="number" name="en_az_bos" min="0" max="20" value="{{ na.en_az_bos }}" form="ozel-form"></label>
+    </div>
+    {% if na.en_az_bos_gun_saat %}<div class="satir" style="gap:8px;align-items:center;flex-wrap:wrap">
+      <span class="aciklama" title="Nöbet günü takasıyla eşiğin 1 altı kabul edildi; o gün+saatte eşik düşürülmüştür">Kapsama istisnaları:</span>
+      {% for gun, saatler in na.en_az_bos_gun_saat.items %}{% for saat, esik in saatler.items %}
+      <form method="post" class="satir" style="gap:4px;margin:0">{% csrf_token %}<input type="hidden" name="islem" value="kapsama_istisna_sil"><input type="hidden" name="gun" value="{{ gun }}"><input type="hidden" name="saat" value="{{ saat }}">
+        <span class="hap uyari">{{ gun }} {{ saat }}. saat ≥ {{ esik }}</span>{% if not uygulama_kilidi %}<button class="btn kucuk tehlike" type="submit" title="İstisnayı kaldır">Kaldır</button>{% endif %}</form>
+      {% endfor %}{% endfor %}
+    </div>{% endif %}
+    <div>
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px">Nöbetten muaf tutulanlar</div>
+      <div class="satir" style="gap:8px">
+        <span class="hap cip">Müdür</span><span class="hap cip">Müdür yardımcıları</span><span class="hap cip">Süt izni kullananlar</span><span class="hap cip">Ücretli öğretmenler</span>
+        {% for o in muaflar %}{% if o.nobet_muaf and o.muafiyet_nedeni == "Elle muaf" %}
+        <form method="post" class="satir-ici">{% csrf_token %}<input type="hidden" name="islem" value="muaf_cikar"><input type="hidden" name="ogretmen" value="{{ o.pk }}">
+          <button class="hap cip" style="border:0;cursor:pointer" title="Muafiyeti kaldır">{{ o.ad }} ✕</button></form>{% endif %}{% endfor %}
+        <details style="position:relative"><summary class="hap cip" style="list-style:none;cursor:pointer;border:1px dashed #A9B0BC;background:#fff">+ Kişi Ekle</summary>
+          <form method="post" class="kart" style="position:absolute;z-index:5;top:36px;left:0;padding:12px;display:flex;gap:8px;min-width:320px">
+            {% csrf_token %}<input type="hidden" name="islem" value="muaf_ekle">
+            <select name="ogretmen">{% for o in elle_muaf %}<option value="{{ o.pk }}">{{ o.ad }}</option>{% endfor %}</select>
+            <button class="btn kucuk ana ok">Ekle</button></form></details>
+      </div>
+      <p class="aciklama" style="margin-top:8px">{{ muaflar|length }} kişi muaf: {% for o in muaflar %}{{ o.ad }} ({{ o.muafiyet_nedeni }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    </div>
+    <div class="tablo-kutu">
+      <table class="fk-t" style="min-width:520px;font-size:13px">
+        <thead><tr><th>Gün</th><th class="n">Nöbet tutabilecek</th><th class="n">Hedef</th><th class="n">3–4 ders alan aday</th><th class="n">Atanmış</th><th class="n">Durum</th></tr></thead>
+        <tbody>{% for s in tablo %}
+          <tr><td>{{ s.gun }}</td><td class="n">{{ s.tutabilir }}</td><td class="n">{{ s.hedef }}</td><td class="n">{{ s.aday }}</td>
+            <td class="n{% if s.atanmis < s.hedef %} renk-uyari{% endif %}">{{ s.atanmis }}</td><td class="n"><span class="renk-{{ s.renk }}">{{ s.durum }}</span></td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    <label class="onay"><input type="checkbox" name="otomatik_dagit" value="1" form="ozel-form"{% if na.otomatik_dagit %} checked{% endif %} style="width:18px;height:18px"> Üretimden sonra nöbet çizelgesini otomatik dağıt (adil sırayla)</label>
+    <div class="adim-alt"><button class="btn ok" type="submit" form="ozel-form">Kaydet</button>{% if a.sonraki %}<a href="#{{ a.sonraki.id }}">Sonraki: {{ a.sonraki.no }} · {{ a.sonraki.ad }} →</a>{% endif %}</div>
+  </section>
+  {% endwith %}
+
+  {# ------------------------------------------------------------ 3 Nöbet günleri #}
+  {% with a=sh.ad.nobet_gunleri %}
+  <section class="kart ic" style="flex:1 1 100%;min-width:0;padding:20px;gap:14px" aria-labelledby="ngb" id="nobet-gunleri">
+    <div><h2 id="ngb" style="font-size:17px"><span class="adim-rozet d-{{ a.durum }}">{{ a.no }}</span> Nöbet günleri <span class="soluk" style="font-size:14px;font-weight:400">· {{ ng.secili|join:", " }} ve öğretmene özel</span></h2>
+      <p class="aciklama" style="margin-top:4px">Beden Eğitimi ve Müzik öğretmenleri her zaman listelenir (ortak derse girenlerin aynı gün nöbetçi olmasını önlemek için); diğer öğretmenler "Öğretmene özel nöbet günü" ile eklenir. Nöbet yalnız işaretli günlerden birine verilir. Hiç gün işaretlenmeyen öğretmen "serbest"tir: kendi koşuluna ve ders yoğunluğuna uygun herhangi bir günde nöbetçi olabilir (öğretmene özel satır bu durumda listeden düşer).</p></div>
+    {% if ng.satirlar %}
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="islem" value="nobet_gunleri">
+      <div class="tablo-kutu">
+        <table class="fk-t ng-t">
+          <thead><tr><th>Öğretmen</th><th>Branş</th>{% for g, n, nb in ng.gun_ozet %}<th class="orta">{{ g }}<br><small class="soluk" title="İzinli öğretmen / şu anki nöbetçi">{{ n }} izinli · {{ nb }} nöbetçi</small></th>{% endfor %}</tr></thead>
+          <tbody>
+          {% for r in ng.satirlar %}
+            <tr><td>{{ r.o.ad }}{% if r.serbest %} <span class="hap gri" style="font-size:11px;padding:2px 7px" title="Gün seçilmemiş: kendi koşuluna ve ders yoğunluğuna uygun herhangi bir günde nöbetçi olabilir">serbest</span>{% endif %}{% if r.ozel %} <span class="hap mavi" style="font-size:11px;padding:2px 7px" title="Branş listesi dışında, öğretmene özel gün kısıtı">özel</span>{% endif %}<input type="hidden" name="ng_ogretmen" value="{{ r.o.pk }}"></td><td class="soluk">{{ r.o.brans }}</td>
+              {% for h in r.gunler %}<td class="orta{% if h.nobet %} ng-nobet{% endif %}">
+                {% if h.kilit %}<span class="soluk" title="{{ h.kilit }}">—</span>
+                {% else %}<label><span class="gizli">{{ r.o.ad }} {{ h.gun }} nöbetçi olabilir</span><input type="checkbox" name="ng_{{ r.o.pk }}" value="{{ h.gun }}"{% if h.secili %} checked{% endif %} style="width:18px;height:18px"></label>{% endif %}
+                {% if h.nobet %}<small class="ng-etiket">nöbetçi</small>{% endif %}</td>{% endfor %}</tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="satir" style="justify-content:space-between;margin-top:12px">
+        <p class="aciklama" style="margin:0">"—": tüm günü kapalı ya da Cuma namazı (kendi ayarından gelir). Mavi zemin: şu anki nöbet günü. Değişiklikten sonra adım {{ sh.ad.dagitim.no }}'te "Nöbeti yeniden dağıt" ile çizelgeyi güncelleyin.</p>
+        <button class="btn ana ok" type="submit">Nöbet Günlerini Kaydet</button>
+      </div>
+    </form>
+    {% endif %}
+    <form method="post" class="dagit-kutu satir" style="gap:12px;align-items:flex-end">
+      {% csrf_token %}<input type="hidden" name="islem" value="nobet_gunu_ekle">
+      <label class="alan" style="flex:1 1 260px">Öğretmene özel nöbet günü
+        <select name="ogretmen" required><option value="">— öğretmen seçin —</option>
+          {% for o in ng.eklenebilir %}<option value="{{ o.pk }}">{{ o.ad }} · {{ o.brans }}{% if o.nobet_gunu %} (şu an {{ o.nobet_gunu }}){% endif %}</option>{% endfor %}</select></label>
+      <fieldset class="satir" style="gap:10px;border:0;padding:0;margin:0"><legend class="aciklama" style="margin-bottom:6px">Nöbet tutabileceği günler</legend>
+        {% for g in calisma.gunler %}<label class="onay" style="font-size:13px"><input type="checkbox" name="gunler" value="{{ g }}"> {{ g }}</label>{% endfor %}</fieldset>
+      <label class="onay" style="font-size:13px" title="Şu anki nöbet günü izinli değilse yalnız bu öğretmeni (ve gerekirse denge için bir kişiyi) taşır; yeniden dağıtım yapmaz"><input type="checkbox" name="tasi" value="1" checked> Nöbetini hemen izinli güne taşı</label>
+      <button class="btn ok">Ekle</button>
+    </form>
+    <div class="adim-alt">{% if a.sonraki %}<a href="#{{ a.sonraki.id }}">Sonraki: {{ a.sonraki.no }} · {{ a.sonraki.ad }} →</a>{% endif %}</div>
+  </section>
+  {% endwith %}
+
+  {# ------------------------------------------------------------ 4 Ders yoğunluğu #}
+  {% with a=sh.ad.yogunluk %}
+  <section class="kart ic" style="flex:1 1 340px;min-width:0;padding:20px;gap:14px" aria-labelledby="yg" id="yogunluk">
+    <div><h2 id="yg" style="font-size:17px"><span class="adim-rozet d-{{ a.durum }}">{{ a.no }}</span> Ders yoğunluğu (FET simülasyonu)</h2>
+      <p class="aciklama" style="margin-top:4px">Nöbet kuralları olmadan kısa bir FET üretimi: öğretmenlerin doğal programında hangi gün kaç ders aldığını tahmin eder. Dağıtım bunu kullanarak nöbet gününü {{ na.min_ders }}–{{ na.max_ders }} ders olan ve her saatte yeterli boş nöbetçi kalan güne çeker. Atama ya da kısıtlar değiştiyse yeniden çalıştırın. İsteğe bağlıdır.</p></div>
+    {% if simulasyon_calisiyor %}<span class="hap mavi">Simülasyon sürüyor · run_{{ simulasyon_calisiyor.no }}</span>
+    {% else %}<form method="post" class="satir-ici" onsubmit="return confirm('Nöbet kuralları olmadan {{ sim.paralel }} deneme × {{ sim.sure }} sn FET simülasyonu başlatılsın mı?')">{% csrf_token %}<input type="hidden" name="islem" value="simulasyon">
+      <button class="btn ok">Nöbet Simülasyonu Başlat ({{ sim.paralel }}×{{ sim.sure }} sn)</button></form>{% endif %}
+    <div class="liste-cerceve">
+      <div class="bas"><span>Kullanılabilir kaynaklar</span><span>{{ yogunluk_kaynaklari|length }}</span></div>
+      {% for k in yogunluk_kaynaklari|slice:":5" %}<div style="font-size:13px"><span>{{ k.etiket }}</span><span class="soluk">{{ k.r.baslangic|date:"d.m H:i" }}</span></div>
+      {% empty %}<div class="soluk" style="font-size:13px">Henüz yok.</div>{% endfor %}
+    </div>
+    <div class="adim-alt">{% if a.sonraki %}<a href="#{{ a.sonraki.id }}">Sonraki: {{ a.sonraki.no }} · {{ a.sonraki.ad }} →</a>{% endif %}</div>
+  </section>
+  {% endwith %}
+
+  {# ------------------------------------------------------------ 5 Nöbet dağıtımı #}
+  {% with a=sh.ad.dagitim %}
+  <section class="kart ic" style="flex:2 1 600px;min-width:0;padding:20px;gap:14px" aria-labelledby="dg" id="dagitim">
+    <div><h2 id="dg" style="font-size:17px"><span class="adim-rozet d-{{ a.durum }}">{{ a.no }}</span> Nöbet dağıtımı</h2>
+      <p class="aciklama" style="margin-top:4px">Gün başına en az {{ na.gunluk_nobetci }} nöbetçi; yasak günler, nöbet günü matrisi, Cuma namazı ve tam kapalı günler gözetilir. Mevcut günler mümkün olduğunca korunur.</p></div>
+    <div class="bilgi-kutu kucuk{% if a.durum == 'tamam' %} ok{% endif %}">{{ a.ozet|capfirst }}</div>
+    <form method="post" class="satir" style="gap:10px;align-items:flex-end" onsubmit="return confirm('Nöbet çizelgesi yeniden dağıtılsın mı? Mevcut günler mümkün olduğunca korunur.')">
+      {% csrf_token %}<input type="hidden" name="islem" value="dagit">
+      <label class="alan" style="flex:1 1 280px">Ders yoğunluğu kaynağı
+        <select name="yogunluk">
+          <option value="">Kullanma (yalnız kapalı saatlere göre)</option>
+          {% for k in yogunluk_kaynaklari %}<option value="{{ k.r.pk }}"{% if forloop.first %} selected{% endif %}>{{ k.etiket }}</option>{% endfor %}
+        </select></label>
+      <button class="btn ana">Nöbeti Yeniden Dağıt</button>
+      <button class="btn" name="islem" value="uymayanlari_tasi" formnovalidate onclick="this.form.onsubmit=null" title="Tam dağıtım yapmadan yalnız izin verilmeyen günde nöbetçi olanları taşır; gerekirse denge için zincirleme bir iki kişi">Yalnız Uymayanları Taşı</button>
+      <button class="btn" name="islem" value="ortak_pay_azalt" formnovalidate onclick="this.form.onsubmit=null" title="Aynı derse birlikte giren nöbetçileri (BE/GS ekipleri) en az takasla ayrı günlere ayırır">Ortak Ders Payını Azalt</button>
+    </form>
+    {% if ortak_pay %}
+    <div class="satir" style="gap:8px;align-items:center">
+      <span style="font-size:13px;font-weight:600">Ortak ders payı:</span>
+      {% for g, n in ortak_pay %}<span class="hap {% if n %}uyari{% else %}gri{% endif %}">{{ g }} {{ n }}</span>{% endfor %}
+      <small class="soluk" style="flex:1 1 260px">Aynı derse birlikte giren nöbetçiler aynı gündeyse FET'te o günün boş nöbetçi sınırı günün bütün saatlerinde bu kadar sıkılaşır. İzinli günler elveriyorsa "Ortak ders payını azalt" ile ayırın.</small>
+    </div>
+    {% endif %}
+    <details>
+      <summary style="cursor:pointer;font-size:13px;font-weight:600">Nöbet Çizelgesi ({{ calisma.nobet_gorevleri.count }} görev)</summary>
+      <div class="satir" style="align-items:flex-start;margin-top:10px;gap:12px">
+        {% for g, lst in gunluk %}
+        <div class="liste-cerceve" style="flex:1 1 180px">
+          <div class="bas"><b>{{ g }}</b><span>{{ lst|length }}</span></div>
+          {% for n in lst %}<div style="font-size:13px"><span>{{ n.ogretmen.ad }}{% if n.yer %} <small class="soluk">· {{ n.yer }}</small>{% endif %}</span>
+            <form method="post" class="satir-ici">{% csrf_token %}<input type="hidden" name="islem" value="nobetci_cikar"><input type="hidden" name="gorev" value="{{ n.pk }}"><button class="ikon-btn tehlike" aria-label="Çıkar">✕</button></form></div>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </details>
+    <div class="adim-alt">{% if a.sonraki %}<a href="#{{ a.sonraki.id }}">Sonraki: {{ a.sonraki.no }} · {{ a.sonraki.ad }} →</a>{% endif %}</div>
+  </section>
+  {% endwith %}
+
+  {# ------------------------------------------------------------ 6 Tekil ders eşleştirme #}
+  {% with a=sh.ad.tekil %}
+  <section class="kart ic" style="flex:1 1 100%;min-width:0;padding:20px;gap:14px" aria-labelledby="tk" id="tekil">
+    <div><h2 id="tk" style="font-size:17px"><span class="adim-rozet d-{{ a.durum }}">{{ a.no }}</span> Tekil ders eşleştirme (darboğaz)</h2>
+      <p class="aciklama" style="margin-top:4px">Haftası tam dolu bir şubede tekil (1 saatlik) parçalar dışındaki dersler 2 saatlik blok ise her günün tekil ders sayısı çift olmak zorundadır: tekiller ikişer ikişer aynı güne düşmelidir. FET bu şartı bilmez ve sona kalan tekil dersi yerleştiremez. Seçilen çiftler FET'e "aynı gün art arda" (<code>ConstraintTwoActivitiesGrouped</code>) yazılır. Öneriler kapalı saatlere (Cuma namazı dahil) ve son 10 üretimdeki takılma geçmişine göre hesaplanır; takılan dersi olmayan şubeye kısıt önerilmez.</p></div>
+    <div class="satir" style="gap:8px">
+      <span class="hap {% if tekil_ozet.darbogaz %}uyari{% else %}ok{% endif %}">{{ tekil_ozet.darbogaz }} takılan tekil (eşleşmemiş)</span>
+      <span class="hap gri">{{ tekil_ozet.riskli }} riskli şube</span>
+      <span class="hap {% if tekil_ozet.kayitli %}ok{% else %}gri{% endif %}">{{ tekil_ozet.kayitli }} çift kayıtlı</span>
+      {% if tekil_ozet.bekleyen %}<span class="hap mavi">{{ tekil_ozet.bekleyen }} önerilen çift bekliyor</span>{% endif %}
+    </div>
+    {% if tekil_riskli %}
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="islem" value="tekil_uygula">
+      <div class="tablo-kutu">
+        <table class="fk-t tekil-t">
+          <thead><tr><th>Şube</th><th>Tekil dersler <small class="soluk">(takılma: yerleşemediği deneme)</small></th><th>Önerilen çiftler</th><th>Kayıtlı çiftler</th></tr></thead>
+          <tbody>
+          {% for s in tekil_riskli %}
+            <tr><td><b>{{ s.sube }}</b>{% if s.uclu %}<br><small class="soluk">{{ s.uclu }} × 3 saatlik</small>{% endif %}</td>
+              <td>{% for t in s.tekiller %}<span class="tekil-cip{% if t.takilma >= tekil_esik %} darbogaz{% endif %}" title="{{ t.etiket }}">{{ t.ogretmenler.0 }} · {{ t.ders|truncatechars:26 }}{% if t.takilma_metin %} <small>{{ t.takilma_metin }}</small>{% endif %}</span>{% endfor %}</td>
+              <td>{% for c in s.oneriler %}<label class="onay tekil-oneri"><input type="checkbox" name="cift" value="{{ c.deger }}"{% if c.onerilir %} checked{% endif %}>
+                  <span>{{ c.a.ogretmenler.0 }} · {{ c.a.ders|truncatechars:22 }} <b>+</b> {{ c.b.ogretmenler.0 }} · {{ c.b.ders|truncatechars:22 }}<br><small class="soluk">{{ c.neden }}</small></span></label>
+                {% empty %}<span class="soluk">—</span>{% endfor %}</td>
+              <td>{% for c in s.kayitli %}<div class="tekil-kayit"><span>{{ c.a.ogretmenler.0 }} + {{ c.b.ogretmenler.0 }}{% if not c.kisit.aktif %} <small class="soluk">(pasif)</small>{% endif %}<br><small class="soluk">{{ c.a.ders|truncatechars:20 }} + {{ c.b.ders|truncatechars:20 }}{% if c.kisit.agirlik < 100 %} · %{{ c.kisit.agirlik|floatformat:"-1" }}{% endif %}</small></span>
+                  <button class="ikon-btn tehlike" form="tekil-sil" name="kisit" value="{{ c.kisit.pk }}" aria-label="Çifti kaldır" title="Çifti kaldır">✕</button></div>
+                {% empty %}<span class="soluk">—</span>{% endfor %}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="satir" style="justify-content:space-between;margin-top:12px">
+        <p class="aciklama" style="margin:0;flex:1 1 300px">Yalnız aynı öğretmenin iki tekili işaretli gelir. Farklı öğretmenli çiftler iki öğretmenin programını aynı iki saate bağlar ve takılmayı başka derslere kaydırabilir; gerekmedikçe seçmeyin. Kayıtlı çiftler Kısıtlar ekranında "Tekil dersler art arda" satırı olarak da görünür (oradan pasifleştirilebilir, ağırlığı düşürülebilir).</p>
+        <button class="btn ana ok" type="submit">Seçili Çiftleri Uygula</button>
+      </div>
+    </form>
+    {% else %}<p class="soluk" style="margin:0">Riskli şube yok.</p>{% endif %}
+    {% if tekil_secenek %}
+    <form method="post" class="dagit-kutu satir" style="gap:12px;align-items:flex-end">
+      {% csrf_token %}<input type="hidden" name="islem" value="tekil_ekle">
+      <label class="alan" style="flex:1 1 300px">Elle çift: birinci ders<select name="a" required><option value="">—</option>{% for sube, t in tekil_secenek %}<option value="{{ sube }}#{{ t.deger }}">{{ sube }} · {{ t.etiket }}</option>{% endfor %}</select></label>
+      <label class="alan" style="flex:1 1 300px">ikinci ders (aynı şube)<select name="b" required><option value="">—</option>{% for sube, t in tekil_secenek %}<option value="{{ sube }}#{{ t.deger }}">{{ sube }} · {{ t.etiket }}</option>{% endfor %}</select></label>
+      <button class="btn ok">Çift Ekle</button>
+    </form>
+    {% endif %}
+    {% if tekil_diger %}<details><summary style="cursor:pointer;font-size:13px">Diğer Şubeler ({{ tekil_diger|length }}: boş saati olan ya da 3 saatlik bloklu; tekiller blok günlerine tek tek düşer)</summary>
+      <div class="satir" style="gap:8px;margin-top:10px">{% for s in tekil_diger %}<span class="hap cip" title="{% for t in s.tekiller %}{{ t.etiket }}{% if t.takilma_metin %} ({{ t.takilma_metin }}){% endif %}&#10;{% endfor %}">{{ s.sube }} · {{ s.tekiller|length }} tekil{% if s.uclu %} · {{ s.uclu }}×3 sa{% endif %}{% if s.en_cok_takilma >= tekil_esik %} · takılıyor{% endif %}</span>{% endfor %}</div></details>{% endif %}
+    <div class="adim-alt"><a href="{% url 'timetablekopru:uretim' calisma.pk %}">Sonraki: Üretim →</a></div>
+  </section>
+  {% endwith %}
+</main>
+{% endblock %}

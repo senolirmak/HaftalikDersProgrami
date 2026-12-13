@@ -1,0 +1,9 @@
+{# Üst çubuğun sağ ortak kısmı: çalışma özeti, okul · kullanıcı, çıkış. timetablekopru/base.html ve timetableprogram çatıları kullanır. #}
+{% if calisma %}<a class="fk-calisma" href="{% url 'timetablekopru:baslangic' %}" title="Çalışmayı değiştir">
+  <span style="display:flex;flex-direction:column"><span class="k">Çalışma</span><span class="a">{{ calisma.ad }}</span></span>
+  <span class="hap{% if calisma.durum == 'yayinda' %} ok{% else %} gri{% endif %}">{{ calisma.get_durum_display }}</span>
+  <span class="d">Değiştir</span></a>{% endif %}
+{% if request.user.is_authenticated %}
+<div class="fk-kimlik">{% if request.okul %}<a href="{% url 'okul_sec' %}?degistir=1" title="Okulu değiştir">{{ request.okul.ad }}</a>{% endif %}<span>{{ request.user.get_username }}</span></div>
+<form method="post" action="{% url 'cikis' %}">{% csrf_token %}<button class="btn kucuk gri" type="submit">Çıkış</button></form>
+{% endif %}

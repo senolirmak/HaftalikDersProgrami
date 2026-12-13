@@ -1,0 +1,211 @@
+{% extends "timetableprogram/base_sade.html" %}
+{# e-Okul'a Aktar: seçili Haftalık Programı e-Okul OOK11002'ye aktarma işlevi. Sol menü yok; GERİ Raporlar sayfasına döner. #}
+{% block sade_geri %}<a href="{{ geri_url }}" class="btn kucuk gri">← GERİ</a>{% endblock %}
+{% block baslik %}E-Okul Aktarımı · {{ y.cozum.calisma }}{% endblock %}
+{% block ek_bas %}
+<style>
+  .komut { display:flex; align-items:center; gap:.5rem; margin:.35rem 0; }
+  .komut code { flex:1; background:#1d2330; color:#e5e7eb; padding:.5rem .75rem; border-radius:5px; font-size:.85rem; overflow-x:auto; white-space:nowrap; }
+  .komut .aciklama { width:170px; font-size:.85rem; color:#495057; font-weight:600; }
+  .eokul-tablo td { height:auto; padding:.35rem .4rem; }
+  .eokul-tablo .kod { font-weight:700; font-variant-numeric:tabular-nums; color:#1a1a2e; }
+  .eokul-tablo .fet-adi { font-size:.72rem; color:#4b5563; margin-top:.1rem; }
+  .eokul-tablo td.td-saat { width:100px; }
+  .secim-alani { margin-bottom:.8rem; }
+  .secim-alani input[type=checkbox], .secim-alani input[type=radio] { width:auto; margin:0 .3rem 0 0; vertical-align:-2px; }
+  .secim-alani > label { display:block; font-weight:600; color:#333; margin:.2rem 0; }
+  .sube-secim { margin:.5rem 0 .8rem 1.5rem; border:1px solid #e5e7eb; border-radius:6px; overflow:hidden; display:inline-block; }
+  .duzey-satiri { display:flex; align-items:center; border-top:1px solid #e5e7eb; }
+  .duzey-satiri:first-child { border-top:none; }
+  .duzey-satiri:nth-child(even) { background:#f9fafb; }
+  .duzey-satiri .duzey { width:120px; flex:none; padding:.45rem .75rem; background:#f1f5f9; border-right:1px solid #e5e7eb;
+                         font-weight:700; color:#2c5169; align-self:stretch; display:flex; align-items:center; gap:.4rem; }
+  .duzey-satiri .subeler { display:grid; grid-template-columns:repeat(8, 64px); padding:.35rem .6rem; }
+  .duzey-satiri .subeler label { font-weight:400; padding:.15rem 0; white-space:nowrap; cursor:pointer; }
+  .duzey-satiri .duzey label { font-weight:700; cursor:pointer; }
+  .hata-listesi { margin:.5rem 0 0; padding-left:1.2rem; max-height:320px; overflow:auto; }
+</style>
+{% endblock %}
+{% block icerik %}
+<h2 class="page-title page-title-mb">E-Okul Aktarımı <small>{{ y.cozum.calisma }}</small></h2>
+<p class="page-subtitle">
+  Bu çözümün sınıf programları E-Okul <strong>OOK11002 (Ders Programı)</strong> sayfasına girilecek biçimde
+  hazırlandı. Ders kodları FET ders adından ve sınıf düzeyinden bulunur; E-Okul listesinde adı geçmeyen
+  seçmeli dersler <strong>9999 SEÇMELİ DERS</strong> olarak girilir.
+</p>
+
+<div class="dn-grid mb-20">
+  <div class="dn-kart" style="--renk:{% if ep.gecerli and not eksik %}#28a745{% else %}#dc3545{% endif %};">
+    <div class="dn-kart-baslik">Durum</div>
+    <div class="dn-metin">{% if ep.gecerli and not eksik %}Aktarıma hazır{% else %}{{ ep.hatalar|length }} hata{% endif %}</div>
+    <div class="dn-alt">{{ y.yerlesen }}/{{ y.toplam }} etkinlik yerleşmiş</div>
+  </div>
+  <div class="dn-kart" style="--renk:#17a2b8;">
+    <div class="dn-kart-baslik">Şube</div>
+    <div class="dn-sayi">{{ ep.subeler|length }}</div>
+  </div>
+  <div class="dn-kart" style="--renk:#6610f2;">
+    <div class="dn-kart-baslik">Çözüm</div>
+    <div class="dn-metin" style="font-size:.95em">{{ y.cozum.calisma }}</div>
+    <div class="dn-alt">{{ y.cozum.tarih|date:"d.m.Y H:i" }}</div>
+  </div>
+</div>
+
+{% if y.cozum.gecersiz %}
+  <div class="msg-box msg-error"><strong>Bu çözüm GECERSIZ olarak işaretli.</strong> E-Okul'a girmek için komuta <code>--zorla</code> eklemek gerekir.</div>
+{% endif %}
+{% if eksik %}
+  <div class="msg-box msg-error">Çözümde yerleşmemiş etkinlik var; eksik program E-Okul'a girilmez.</div>
+{% endif %}
+{% if ep.hatalar %}
+  <div class="msg-box msg-error">
+    <strong>{{ ep.hatalar|length }} hata</strong> — giderilmeden E-Okul'a giriş yapılmaz:
+    <ul class="hata-listesi">{% for h in ep.hatalar %}<li>{{ h }}</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+
+<div class="hp-kart yazdirma-yok">
+  <div class="hp-bilgi"><span class="hp-adi">E-Okul'a giriş</span>
+    <span class="hp-tur">OOK11002 · Ders Programı</span></div>
+
+  {% if calisan %}
+    <div class="dn-uyari"><span><strong>Bir E-Okul girişi zaten sürüyor</strong> ({{ calisan.bilgi.cozum }}).</span>
+      <a href="{% url 'eokul:is' calisan.kimlik %}">İzle</a></div>
+  {% elif ep.gecerli and not eksik %}
+  <form method="post" action="{% url 'eokul:baslat' y.cozum.kimlik %}" id="baslat-formu">
+    {% csrf_token %}
+    <p class="help-text" style="margin-top:0">
+      Düğmeye basınca bu bilgisayarda bir Chromium penceresi açılır. MEBBIS'e giriş yapıp E-Okul'da
+      <strong>OOK11002 (Ders Programı)</strong> sayfasını açın, sonra açılan izleme sayfasında <strong>Devam</strong>'a basın.
+      Her şube kaydedildikten sonra yeniden listelenip doğrulanır.
+    </p>
+    <div class="secim-alani">
+      <label><input type="radio" name="kapsam" value="secili" checked> Seçili şubeler</label>
+      <div class="sube-secim">
+        {% for duzey, subeler in ep.duzeyler %}
+        <div class="duzey-satiri">
+          <div class="duzey"><label title="{{ duzey }}. sınıfların tümünü seç / bırak">
+            <input type="checkbox" class="duzey-kutu" data-duzey="{{ duzey }}"> {{ duzey }}. Sınıf</label></div>
+          <div class="subeler">
+            {% for s in subeler %}<label><input type="checkbox" name="sube" value="{{ s }}" data-duzey="{{ duzey }}"{% if s == "9/A" %} checked{% endif %}> {{ s }}</label>{% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div></div>
+      <label><input type="radio" name="kapsam" value="hepsi"> Tüm şubeler ({{ ep.subeler|length }})</label>
+    </div>
+    {% if y.cozum.gecersiz %}
+      <div class="secim-alani"><label class="text-danger"><input type="checkbox" name="zorla" value="1"> Çözüm GECERSIZ işaretli; yine de gir</label></div>
+    {% endif %}
+    <button class="btn btn-danger btn-lg ok" type="submit">E-Okul'a Girişi Başlat</button>
+    <span class="help-text">&nbsp;İlk denemede tek şube (ör. 9/A) önerilir.</span>
+  </form>
+  {% else %}
+    <div class="msg-box msg-error">Program hatalı ya da eksik olduğu için giriş başlatılamaz.</div>
+  {% endif %}
+
+  {% if son_isler %}
+  <h4 style="margin:1.2rem 0 .4rem">Bu çözümle yapılan son girişler</h4>
+  <table class="table"><tbody>
+    {% for i in son_isler %}
+      <tr><td><a href="{% url 'eokul:is' i.kimlik %}">{{ i.bilgi.baslangic|default:i.kimlik }}</a></td>
+        <td>{% if i.bilgi.subeler == "hepsi" %}tüm şubeler{% else %}{{ i.bilgi.subeler|join:", " }}{% endif %}</td>
+        <td>{% include "eokul/_durum.html" with d=i.durum %}</td></tr>
+    {% endfor %}
+  </tbody></table>
+  {% endif %}
+
+  <details style="margin-top:1rem">
+    <summary class="help-text" style="cursor:pointer">Terminalden Çalıştırma ve Excel Kontrol Listesi</summary>
+    {% with k=komut_adi %}
+    <div class="komut"><span class="aciklama">Kontrol (tarayıcısız)</span><code>.venv/bin/python manage.py eokul_gir "{{ k }}" --kontrol</code><button type="button" class="btn btn-sm btn-light kopyala gri">Kopyala</button></div>
+    <div class="komut"><span class="aciklama">Tek şube</span><code>.venv/bin/python manage.py eokul_gir "{{ k }}" 9/A</code><button type="button" class="btn btn-sm btn-light kopyala gri">Kopyala</button></div>
+    <div class="komut"><span class="aciklama">Tüm şubeler</span><code>.venv/bin/python manage.py eokul_gir "{{ k }}" --hepsi</code><button type="button" class="btn btn-sm btn-light kopyala gri">Kopyala</button></div>
+    {% endwith %}
+    {% if ep.gecerli %}<div style="margin-top:.6rem"><a class="btn btn-success" href="{% url 'eokul:excel' y.cozum.kimlik %}">Kontrol Listesini İndir (Excel)</a></div>{% endif %}
+  </details>
+</div>
+
+{% if ep.subeler %}
+<div class="filter-box yazdirma-yok">
+  <div class="filter-form">
+    <label class="form-label-bold" for="sube">Şube:</label>
+    <select id="sube">
+      <option value="">Tümü</option>
+      {% for s in ep.subeler %}<option>{{ s }}</option>{% endfor %}
+    </select>
+  </div>
+</div>
+
+{% for s, p in ep.subeler.items %}
+<section class="hp-kart sube-karti" data-sube="{{ s }}">
+  <div class="hp-bilgi">
+    <span class="hp-adi">{{ s }}</span>
+    <span class="hp-tur">E-Okul şube kodu {{ p.sube_kodu|default:"—" }}</span>
+    <span class="hp-meta-chip hp-chip-ders">Ders Saati: {{ p.ders_saati }}</span>
+  </div>
+  <div class="hp-tablo-wrap">
+  <table class="hp-tablo eokul-tablo">
+    <thead><tr><th class="th-saat">Gün</th>{% for i in "12345678" %}<th>{{ i }}. Ders</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for gun, saatler in p.satirlar %}
+      <tr>
+        <td class="td-saat">{{ gun }}</td>
+        {% for saat, ad, renk in saatler %}
+          {% if saat %}
+            <td class="td-ders" style="background:{{ renk }}" title="{{ saat.dersler|join:' + ' }} · {{ saat.ogretmenler|join:', ' }}">
+              <div class="kod">{{ saat.kod }}</div>
+              <div class="ders-adi" style="font-size:.76rem">{{ ad }}</div>
+              {% if saat.kod == "9999" %}<div class="fet-adi">{{ saat.dersler|join:" + " }}</div>{% endif %}
+            </td>
+          {% else %}
+            <td class="td-bos"><span class="empty-cell">−1</span></td>
+          {% endif %}
+        {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}
+{% block betik %}
+<script>
+  document.querySelectorAll(".kopyala").forEach(b => b.addEventListener("click", () => {
+    navigator.clipboard.writeText(b.previousElementSibling.textContent);
+    b.textContent = "Kopyalandı"; setTimeout(() => b.textContent = "Kopyala", 1500);
+  }));
+  const form = document.getElementById("baslat-formu");
+  if (form) {
+    const secili = () => form.querySelector("input[value=secili]").checked = true;
+    // Düzey kutusu: tüm şubeler seçiliyse işaretli, bir kısmıysa yarı işaretli
+    const duzeyGuncelle = d => {
+      const kutular = [...form.querySelectorAll(`input[name=sube][data-duzey="${d}"]`)];
+      const n = kutular.filter(k => k.checked).length, dk = form.querySelector(`.duzey-kutu[data-duzey="${d}"]`);
+      dk.checked = n === kutular.length; dk.indeterminate = n > 0 && n < kutular.length;
+    };
+    form.querySelectorAll("input[name=sube]").forEach(k => k.addEventListener("change", () => {
+      secili(); duzeyGuncelle(k.dataset.duzey); }));
+    form.querySelectorAll(".duzey-kutu").forEach(dk => {
+      duzeyGuncelle(dk.dataset.duzey);
+      dk.addEventListener("change", () => {
+        form.querySelectorAll(`input[name=sube][data-duzey="${dk.dataset.duzey}"]`).forEach(k => k.checked = dk.checked);
+        secili(); duzeyGuncelle(dk.dataset.duzey);
+      });
+    });
+    form.addEventListener("submit", e => {
+      const hepsi = form.querySelector("input[value=hepsi]").checked;
+      const n = hepsi ? {{ ep.subeler|length }} : form.querySelectorAll("input[name=sube]:checked").length;
+      if (!confirm(n + " şube E-Okul'a girilecek. Devam edilsin mi?")) e.preventDefault();
+    });
+  }
+  const sec = document.getElementById("sube");
+  if (sec) sec.addEventListener("change", () => {
+    for (const k of document.querySelectorAll(".sube-karti"))
+      k.hidden = sec.value && k.dataset.sube !== sec.value;
+  });
+</script>
+{% endblock %}

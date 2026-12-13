@@ -1,0 +1,128 @@
+{% extends "timetablekopru/base.html" %}
+{% block baslik %}Çalışmalar{% endblock %}
+{% block icerik %}
+<dialog id="yeni-dlg" class="fk-dlg">
+    <form method="post" enctype="multipart/form-data" class="ic" style="padding:22px;gap:16px;display:flex;flex-direction:column" aria-labelledby="yeni">
+      {% csrf_token %}
+            <div class="satir" style="gap:12px">
+        <h2 id="yeni" style="font-size:18px;flex:1">Yeni Haftalık Program</h2>
+        <button type="button" class="btn kucuk gri" id="yeni-kapat">Kapat</button>
+      </div>
+      <label class="alan">Program adı<input name="ad" required maxlength="150" placeholder="ör. Ocak 2027 Haftalık Programı" autocomplete="off"></label>
+      <div class="izgara2">
+        <label class="alan">Eğitim yılı
+          <input name="egitim_yili" list="yillar" value="{{ varsayilan_yil }}" maxlength="9">
+          <datalist id="yillar">{% for y in yillar %}<option value="{{ y }}">{% endfor %}</datalist></label>
+        <label class="alan">Dönem<select name="donem"><option{% if varsayilan_donem == "1. Dönem" %} selected{% endif %}>1. Dönem</option><option{% if varsayilan_donem == "2. Dönem" %} selected{% endif %}>2. Dönem</option></select></label>
+      </div>
+      <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
+        <legend class="alan" style="margin-bottom:6px">Başlangıç verisi</legend>
+        <label class="secenek"><input type="radio" name="kaynak" value="bos"><span><b>Boş başla</b><br><span class="aciklama">Öğretmen, şube ve dersler Okul Yönetim personel modülünden çekilir, atamalar boş gelir.</span></span></label>
+        <label class="secenek"><input type="radio" name="kaynak" value="kopya"{% if kopya_adaylari %} checked{% else %} disabled{% endif %}><span style="flex:1"><b>Önceki çalışmadan kopyala</b>
+          <select name="kaynak_calisma" style="margin-top:8px"{% if not kopya_adaylari %} disabled{% endif %}>{% for c in kopya_adaylari %}<option value="{{ c.pk }}"{% if c.pk == kopya_kaynak %} selected{% endif %}>{{ c.ad }}</option>{% empty %}<option>Önceki çalışma yok</option>{% endfor %}</select>
+          <span class="satir" style="gap:6px 14px;margin-top:10px;font-size:13px">
+            {% for k, ad in bolumler %}<label class="onay" style="font-size:13px"><input type="checkbox" name="bolum" value="{{ k }}" checked> {{ ad }}</label>{% endfor %}
+          </span></span></label>
+        <label class="secenek"><input type="radio" name="kaynak" value="fet"{% if not kopya_adaylari %} checked{% endif %}><span style="flex:1"><b>.fet dosyası içe aktar</b><br><span class="aciklama">FET masaüstünde ya da Okul Yönetim'de hazırlanmış bir dosyayla başlayın.</span>
+          <span style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            <input name="fet_yolu" list="fet_adaylari" placeholder="/home/…/ders_programi.fet" value="{{ kaynak_fet.0|default:'' }}">
+            <datalist id="fet_adaylari">{% for y in kaynak_fet %}<option value="{{ y }}">{% endfor %}</datalist>
+            <input type="file" name="fet_dosya" accept=".fet" style="padding:6px">
+            <label class="onay" style="font-size:13px"><input type="checkbox" name="kurallar_ile" value="1" checked> Proje kurallarını da al (nöbet listesi, Cuma namazı, kapalı saatler, günlük yük)</label>
+            <label class="onay" style="font-size:13px"><input type="checkbox" name="personel_ile" value="1" checked> Personel bilgilerini Okul Yönetim'den tamamla (görev, branş, TTK)</label>
+          </span></span></label>
+      </fieldset>
+      <button class="btn ana tam ok" type="submit">Oluştur ve Başla</button>
+    </form>
+</dialog>
+
+<div class="fk-kabuk">
+<nav class="fk-yan" aria-label="Ana menü">
+  <button type="button" class="btn ana tam" id="yeni-ac">+ Yeni Haftalık Program</button>
+  <a class="yan-baglanti aktif" href="{% url 'timetablekopru:baslangic' %}">Önceki Çalışmalar</a>
+  <a class="yan-baglanti" href="{% url 'yedekle:yedekleme' %}">Yedekleme</a>
+</nav>
+<main class="fk-ana" style="padding-top:32px">
+  <div>
+    {% if toplam_calisma %}
+    <h1 style="margin:0;font-size:26px;font-weight:700">Çalışmalar</h1>
+    <p style="margin:6px 0 0;font-size:15px;color:var(--ikincil)">Bir çalışmayı açarak devam edin. Yeni program oluşturmak için soldaki menüyü kullanın.</p>
+    {% else %}
+    <h1 style="margin:0;font-size:26px;font-weight:700">Bir çalışma ile başlayın</h1>
+    <p style="margin:6px 0 0;font-size:15px;color:var(--ikincil)">Henüz çalışma yok: yeni bir haftalık program oluşturun.</p>
+    {% endif %}
+  </div>
+
+  {% for r in suren_uretimler %}
+  <div class="kart satir" style="padding:14px 18px;gap:14px;align-items:center">
+    <span class="hap mavi">{{ r.get_durum_display }}</span>
+    <span class="g" style="flex:1"><b>{{ r.calisma.ad }}</b> · run_{{ r.no }} üretimi{% if r.baslangic %} · başladı {{ r.baslangic|date:"d.m.Y H:i" }}{% endif %}</span>
+    <a class="btn kucuk ana" href="{% url 'timetablekopru:uretim' r.calisma.pk %}?run={{ r.pk }}">Üretime Git</a>
+  </div>
+  {% endfor %}
+
+  <div>
+    {% if yayindakiler %}
+    <section class="kart tasma" style="flex:999 1 520px;min-width:0;border-color:var(--mavi);margin-bottom:20px" aria-labelledby="yayinda">
+      <div class="kart-bas" style="padding:18px"><h2 id="yayinda" style="font-size:18px">Yayındaki Program</h2>
+        <span class="soluk" style="font-size:13px">Kullanıcı tarafından uygulanan, güncel çatal</span></div>
+      {% for c in yayindakiler %}
+      <div class="r acik-mavi" style="padding:14px 18px;gap:14px">
+        <span class="g"><b>{{ c.ad }}</b> <span class="hap ok">Yayında</span><small>{{ c.egitim_yili }} {{ c.donem }} · uygulandı {{ c.uygulama.uygulama_tarihi|date:"d.m.Y H:i" }}{% if c.uygulama.yururluk_tarihi %} · yürürlük {{ c.uygulama.yururluk_tarihi|date:"d.m.Y" }}{% else %} · yürürlük tarihi girilmemiş{% endif %}{% if c.gonderim %} · okul sunucusuna gönderildi {{ c.gonderim.zaman|date:"d.m.Y" }}{% else %} · okul sunucusuna gönderilmedi{% endif %}{% if c.onceki_surum %} · ağaçta {{ c.onceki_surum }} önceki sürüm{% endif %}</small></span>
+        <a class="btn kucuk ana" href="{% url 'timetablekopru:raporlar' c.pk %}">Raporlar</a>
+        <a class="btn kucuk" href="{% url 'timetablekopru:cozumler' c.pk %}">Çözümler</a>
+        <a class="btn kucuk gri" href="?kopya={{ c.pk }}" title="Bu çalışmadan kopyalayarak yeni çalışma oluştur">Kopyala</a>
+      </div>
+      <div class="satir" style="padding:0 18px 12px 18px;gap:6px 8px">
+        <span class="tekil-cip">{{ c.bilgi.etkinlik }} <small>etkinlik</small></span>
+        <span class="tekil-cip">{{ c.bilgi.ogretmen }}<small>/{{ c.bilgi.kadro }} ders görevli öğretmen</small></span>
+        <span class="tekil-cip">{{ c.bilgi.sube }} <small>şube</small></span>
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+    <section class="kart tasma" style="flex:999 1 520px;min-width:0" aria-labelledby="onceki">
+      <form class="kart-bas" style="padding:18px" method="get">
+        <h2 id="onceki" style="font-size:18px">{% if hepsi %}Tüm Çalışmalar{% else %}Uygulanan Çalışmalar{% endif %}</h2>
+        {% if hepsi %}<a class="btn kucuk" href="?">Yalnız Uygulananlar</a>{% else %}<a class="btn kucuk" href="?hepsi=1">Hazırlıktakileri ve Önceki Sürümleri Göster{% if gizli_sayi %} ({{ gizli_sayi }}){% endif %}</a>{% endif %}
+        {% if hepsi %}<input type="hidden" name="hepsi" value="1">{% endif %}
+        <label style="flex:0 1 240px"><span class="gizli">Çalışma ara</span><input type="search" name="q" value="{{ q }}" placeholder="Çalışma ara"></label>
+      </form>
+      {% for c in calismalar %}
+      {% if c.derinlik == 0 %}<div class="agac{% if c.agac_boyut > 1 %} dalli{% endif %}">{% endif %}
+      <div class="r{% if forloop.first %} acik-mavi{% endif %}" style="padding:14px 18px 14px {% widthratio c.derinlik 1 28 as girinti %}{{ girinti|add:18 }}px;gap:14px">
+        {% if c.derinlik %}<span class="fk-alt" aria-hidden="true" title="{{ c.kaynak_ad }} çalışmasından türetildi">↳</span>{% endif %}
+        <span class="g"><b>{{ c.ad }}</b>{% if c.agac_boyut > 1 %} <span class="hap gri" title="Bu çalışmadan türetilen kopya ve çatallar altında">Ağaç · {{ c.agac_boyut }} çalışma</span>{% endif %}<small>{{ forloop.counter }} - {{ c.egitim_yili }} {{ c.donem }} · Son değişiklik {{ c.degisiklik|date:"d.m.Y H:i" }}{% if c.run %} · run_{{ c.run }} üretildi{% endif %}{% if c.not_metni %} · {{ c.not_metni }}{% elif c.kaynak_ad %} · Kaynak: {{ c.kaynak_ad }}{% endif %}</small></span>
+        {% if c.aktif_donem and request.okul.egitim_yili %}<span class="hap ok" title="Okulun aktif eğitim yılı ve dönemi">Aktif dönem</span>{% endif %}
+        <span class="hap {% if c.uyg %}ok{% else %}gri{% endif %}">{{ c.asama_adi }}</span>
+        <a class="btn kucuk gri" href="?kopya={{ c.pk }}" title="Bu çalışmadan kopyalayarak yeni çalışma oluştur">Kopyala</a>
+        <a class="btn kucuk{% if forloop.first %} ana{% endif %}" href="{% url 'timetablekopru:ana' c.pk %}" style="font-weight:600">Aç</a>
+      </div>
+      <div class="satir" style="padding:0 18px 12px {% widthratio c.derinlik 1 28 as girinti %}{{ girinti|add:18 }}px;gap:6px 8px">
+        <span class="tekil-cip" title="Blok parçası olarak FET etkinliği">{{ c.bilgi.etkinlik }} <small>etkinlik</small></span>
+        <span class="tekil-cip">{{ c.bilgi.saat }} <small>ders saati</small></span>
+        <span class="tekil-cip">{{ c.bilgi.ogretmen }}<small>/{{ c.bilgi.kadro }} ders görevli öğretmen</small></span>
+        <span class="tekil-cip">{{ c.bilgi.sube }} <small>şube</small></span>
+        <span class="tekil-cip">{{ c.bilgi.ders }}<small>/{{ c.bilgi.ders_tanimli }} ders</small></span>
+        <span class="tekil-cip">{{ c.bilgi.atama }} <small>ders ataması</small></span>
+        {% if c.bilgi.yer_tutucu %}<span class="tekil-cip"><small>+{{ c.bilgi.yer_tutucu }} yer tutucu etkinlik</small></span>{% endif %}
+      </div>
+      {% if c.agac_son %}</div>{% endif %}
+      {% empty %}
+      <div class="r"><span class="g soluk">{% if q %}Aramaya uyan çalışma yok.{% else %}{% if not hepsi and gizli_sayi %}Uygulanan çalışma yok; hazırlıktaki {{ gizli_sayi }} çalışma için “Hazırlıktakileri ve önceki sürümleri göster”i kullanın.{% else %}Henüz çalışma yok. Soldan ilk çalışmayı oluşturun; mevcut kaynak .fet'i içe aktarmak en hızlı başlangıçtır.{% endif %}{% endif %}</span></div>
+      {% endfor %}
+    </section>
+  </div>
+</main>
+</div>
+{% endblock %}
+{% block betik %}
+<script>
+(function(){
+  var d=document.getElementById('yeni-dlg');
+  document.getElementById('yeni-ac').addEventListener('click',function(){d.showModal();});
+  document.getElementById('yeni-kapat').addEventListener('click',function(){d.close();});
+  {% if not toplam_calisma or kopya_kaynak %}d.showModal();{% endif %}
+})();
+</script>
+{% endblock %}

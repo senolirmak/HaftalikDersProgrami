@@ -1,0 +1,51 @@
+{# Haftalık program tablosu. Bağlam: p (Program; p.tur = ogretmen | sinif | derslik) #}
+<div class="hp-tablo-wrap">
+<table class="hp-tablo" style="--gun-sayisi: {{ p.gunler|length }}">
+  <colgroup><col class="col-saat">{% for g in p.gunler %}<col class="col-gun">{% endfor %}</colgroup>
+  <thead>
+    <tr>
+      <th class="th-saat">Ders Saati</th>
+      {% for gun, saat, nobet in p.gun_ozeti %}
+        <th class="{% if nobet %}nobet{% endif %}">{{ gun }}
+          <small>{% if saat %}{{ saat }} ders{% else %}ders yok{% endif %}{% if nobet %} · nöbet{% endif %}</small>
+        </th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for saat, bilgi, hucreler in p.saat_satirlari %}
+      <tr>
+        <td class="td-saat">{% with no=bilgi.0 bas=bilgi.1 bit=bilgi.2 %}
+          {% if no and bas %}
+            <div class="saat-blok" title="{{ saat }}: {{ bas }} – {{ bit }}">
+              <div class="saat-no"><b>{{ no }}.</b> <span>Ders</span></div>
+              <div class="saat-zaman"><span>{{ bas }}</span><span class="saat-ayrac"> – </span><span class="saat-bitis">{{ bit }}</span></div>
+            </div>
+          {% else %}{{ saat }}{% endif %}
+        {% endwith %}</td>
+        {% for h in hucreler %}
+          {% if h.durum == "ders" or h.durum == "cakisma" %}
+            <td class="td-ders {{ h.durum }}{% if h.devam %} devam{% endif %}"
+                style="background:{{ h.renk }}" title="#{{ h.etkinlik_id }} · {{ h.ders }} · {{ h.siniflar|join:', ' }} · {{ h.ogretmenler|join:', ' }}{% if h.sure > 1 %} · {{ h.sure }} saatlik blok{% endif %}">
+              {% include "timetableprogram/_hucre.html" with h=h %}
+              {% for e in h.ekler %}
+                <div class="cakisma-uyari">⚠ çakışma</div>
+                {% include "timetableprogram/_hucre.html" with h=e %}
+              {% endfor %}
+            </td>
+          {% elif h.durum == "kapali" %}
+            <td class="td-kapali{% if h.nobet %} nobet{% endif %}">kapalı</td>
+          {% elif h.ogle_pencere %}
+            <td class="td-bos td-ogle-pencere{% if h.nobet %} nobet{% endif %}" title="Öğle arasına bitişik pencere: bekleme uzar">öğle penceresi</td>
+          {% else %}
+            <td class="td-bos{% if h.nobet %} nobet{% endif %}"></td>
+          {% endif %}
+        {% endfor %}
+      </tr>
+      {% if p.ogle_sonra and forloop.counter == p.ogle_sonra %}
+        <tr class="tr-ogle"><td class="td-saat">Öğle arası</td><td colspan="{{ p.gunler|length }}"></td></tr>
+      {% endif %}
+    {% endfor %}
+  </tbody>
+</table>
+</div>

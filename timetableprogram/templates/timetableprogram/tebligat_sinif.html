@@ -1,0 +1,78 @@
+{% load timetablekopru_ek %}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Sınıf Haftalık Ders Programları</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm 18mm 12mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: #fff; color: #000; font: 12pt/1.45 "Times New Roman", "Liberation Serif", serif; }
+  .arac { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #000; padding: 8px 16px; font: 14px sans-serif; }
+  .arac button { font-size: 14px; padding: 4px 14px; }
+  .yazi { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 14mm 18mm; page-break-after: always; break-after: page; }
+  .yazi:last-child { page-break-after: auto; break-after: auto; }
+  .baslik { text-align: center; font-weight: bold; font-size: 11pt; line-height: 1.5; }
+  .sayi { display: flex; justify-content: space-between; margin-top: 14pt; }
+  .konu { margin-top: 2pt; }
+  .sinif { margin-top: 8pt; text-align: center; font-weight: bold; }
+  .uyg { text-align: center; font-size: 10.5pt; }
+  .imza { margin: 6pt 0 0 auto; width: 70mm; text-align: center; font-weight: bold; font-size: 11pt; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12pt; table-layout: fixed; }
+  th, td { border: 1px solid #000; padding: 2pt 3pt; text-align: center; vertical-align: middle; font-size: 9.5pt; line-height: 1.2; }
+  th { font-weight: bold; background: #e8e8e8; }
+  td { height: 9.5mm; }
+  col.s { width: 24mm; }
+  td.saat { font-weight: bold; }
+  td.saat small { display: block; font-weight: normal; font-size: 8.5pt; }
+  td b { display: block; font-size: 9.5pt; }
+  td b.u { font-size: 8pt; }
+  td .h { font-size: 8.5pt; }
+  tr.ogle td { height: 5mm; font-size: 8.5pt; font-style: italic; }
+  table.dersler { margin-top: 10pt; }
+  table.dersler td { height: auto; padding: 0.3pt 4pt; font-size: 9pt; line-height: 1.15; text-align: left; }
+  table.dersler td.n { text-align: center; }
+  @media print { .arac { display: none; } .yazi { width: auto; min-height: 0; margin: 0; padding: 0; height: 271mm; } }
+</style>
+</head>
+<body>
+{% if arac %}<div class="arac"><button onclick="window.print()">Yazdır ({{ programlar|length }} sınıf)</button> Her sınıf ayrı A4 sayfaya basılır. Tarayıcı yazdırma ayarında "Arka plan grafikleri" açık olsun (renkler için).</div>{% endif %}
+{% for p in programlar %}
+<section class="yazi">
+  <div class="baslik">{% resmi_baslik %}</div>
+  <div class="sayi"><span><b>Sayı</b> :</span><span><b>Tarih</b> : {{ yazi_tarihi }}</span></div>
+  <div class="konu"><b>Konu</b> : Haftalık Ders Programı</div>
+  <div class="sinif">Sınıfın Adı : {{ p.ad }}</div>
+  <div class="uyg">({{ tarih }} tarihinden itibaren uygulanacaktır.)</div>
+  <div class="imza"><div>{{ mudur|default:"……………………" }}</div><div>Okul Müdürü</div></div>
+
+  <table>
+    <colgroup><col class="s">{% for g in p.gunler %}<col>{% endfor %}</colgroup>
+    <thead><tr><th>Ders Saati</th>{% for g in p.gunler %}<th>{{ g }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for saat, bilgi, hucreler in p.saat_satirlari %}
+      <tr>
+        <td class="saat">{% if bilgi.0 %}{{ bilgi.0 }}. Ders{% if bilgi.1 %}<small>{{ bilgi.1 }} – {{ bilgi.2 }}</small>{% endif %}{% else %}{{ saat }}{% endif %}</td>
+        {% for h in hucreler %}
+          {% if h.durum == "ders" %}
+            <td style="background:{{ h.renk }}"><b{% if h.kisa|length > 8 %} class="u"{% endif %}>{{ h.gorunen }}</b><span class="h">{{ h.hoca_kisa }}</span></td>
+          {% else %}<td></td>{% endif %}
+        {% endfor %}
+      </tr>
+      {% if p.ogle_sonra and forloop.counter == p.ogle_sonra %}<tr class="ogle"><td colspan="{{ p.gunler|length|add:1 }}">Öğle arası</td></tr>{% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="dersler">
+    <thead><tr><th>Dersin Adı</th><th style="width:14mm">HDS</th><th style="width:50mm">Öğretmen</th><th style="width:34mm">Derslik</th></tr></thead>
+    <tbody>
+    {% for d, n, o, der in p.ders_listesi %}<tr><td>{{ d }}</td><td class="n">{{ n }}</td><td>{{ o }}</td><td>{{ der }}</td></tr>{% endfor %}
+    <tr><td style="text-align:right"><b style="display:inline">Toplam</b></td><td class="n"><b style="display:inline">{{ p.toplam }}</b></td><td></td><td></td></tr>
+    </tbody>
+  </table>
+  {% if p.ortak %}<div style="font-size:9pt;margin-top:4pt">Not: Birden fazla öğretmenin birlikte girdiği ortak dersler (ör. Görsel/Müzik/Beden) toplama bir kez katılır.</div>{% endif %}
+</section>
+{% endfor %}
+</body>
+</html>

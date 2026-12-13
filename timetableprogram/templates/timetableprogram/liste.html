@@ -1,0 +1,116 @@
+{% extends "timetableprogram/base.html" %}
+{% block baslik %}{{ tur_adi }} Programları · {{ y.cozum.calisma }}{% endblock %}
+{% block icerik %}
+<h2 class="page-title page-title-mb">{{ tur_adi }} Programları <small>{{ y.cozum.calisma }}</small></h2>
+
+<div class="dn-grid mb-20">
+  <div class="dn-kart" style="--renk:{% if y.yerlesen == y.toplam %}#28a745{% else %}#dc3545{% endif %};">
+    <div class="dn-kart-baslik">Yerleşen Etkinlik</div>
+    <div class="dn-sayi">{{ y.yerlesen }} / {{ y.toplam }}</div>
+    <div class="dn-alt">{{ y.cozum.tarih|date:"d.m.Y H:i" }}</div>
+  </div>
+  <div class="dn-kart" style="--renk:#6610f2;">
+    <div class="dn-kart-baslik">Öğretmen</div>
+    <div class="dn-sayi">{{ y.veri.ogretmenler|length }}</div>
+    {% if not rapor_donus or tur == 'ogretmen' %}<a href="{% url 'timetableprogram:liste' y.cozum.kimlik 'ogretmen' %}{{ rapor_ilk }}">Öğretmen programları →</a>{% endif %}
+  </div>
+  <div class="dn-kart" style="--renk:#17a2b8;">
+    <div class="dn-kart-baslik">Sınıf / Şube</div>
+    <div class="dn-sayi">{{ y.siniflar|length }}</div>
+    {% if not rapor_donus or tur == 'sinif' %}<a href="{% url 'timetableprogram:liste' y.cozum.kimlik 'sinif' %}{{ rapor_ilk }}">Sınıf programları →</a>{% endif %}
+  </div>
+  <div class="dn-kart" style="--renk:#20c997;">
+    <div class="dn-kart-baslik">Derslik (atölye)</div>
+    <div class="dn-sayi">{{ y.derslikler|length }}</div>
+    {% if not rapor_donus or tur == 'derslik' %}<a href="{% url 'timetableprogram:liste' y.cozum.kimlik 'derslik' %}{{ rapor_ilk }}">Derslik programları →</a>{% endif %}
+  </div>
+</div>
+
+<div class="filter-box">
+  <div class="filter-form">
+    <input type="search" id="ara" placeholder="{{ tur_adi }} ara…" autofocus>
+    <a class="btn btn-primary" href="{% url 'timetableprogram:toplu' y.cozum.kimlik tur %}">Tümünü Yazdır</a>
+    {% if tur == 'ogretmen' %}<label class="help-text" style="margin-right:4px">Uygulama tarihi: <input type="date" id="uyg-tarih" value="{{ yururluk }}" data-kayit="{% if yayinda %}{% url 'timetableprogram:yururluk_kaydet' y.cozum.kimlik %}{% endif %}"></label>
+    <span id="uyg-durum" class="help-text"></span>
+    <a class="btn btn-dark tebligat-bag" href="{% url 'timetableprogram:tebligat' y.cozum.kimlik %}" target="_blank">Tebliğ Yazıları (A4)</a>
+    <a class="btn btn-dark tebligat-bag" href="{% url 'timetableprogram:tebligat' y.cozum.kimlik %}?renkli=1" target="_blank">Tebliğ Yazıları (A4, renkli)</a>
+    <a class="btn btn-dark tebligat-bag" href="{% url 'timetableprogram:nobet_cizelgesi' y.cozum.kimlik %}" target="_blank">Haftalık Nöbet Çizelgesi (A4)</a>{% endif %}
+    {% if tur == 'sinif' %}<a class="btn btn-dark" href="{% url 'timetableprogram:tebligat_sinif' y.cozum.kimlik %}" target="_blank">Sınıf Programları (A4)</a>{% endif %}
+    {% if tur != "derslik" %}{% include "timetableprogram/_okul_veri.html" %}{% endif %}
+    {% if tur == "derslik" %}<span class="help-text">Yalnızca .fet'te tanımlı gerçek derslikler; derslik atanmamış dersler sınıfın kendi odasında işlenir.</span>{% endif %}
+  </div>
+</div>
+
+<div class="table-responsive">
+<table class="table" id="tablo">
+  <thead><tr>
+    <th>{{ tur_adi }}</th>
+    {% for g in y.veri.gunler %}<th class="center">{{ g|slice:":3" }}</th>{% endfor %}
+    <th class="center">Haftalık</th><th class="center">Gün</th>
+    {% if tur == "derslik" %}<th class="center">Doluluk</th>{% else %}<th class="center">Boşluk</th>{% endif %}
+    {% if tur == "ogretmen" %}<th>Nöbet</th><th>Rehberlik</th><th>Sosyal Kulüp</th>{% endif %}
+    {% if tur == "sinif" %}<th>Rehber Öğretmen</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for p in programlar %}
+    <tr>
+      <td><a href="{% url 'timetableprogram:program' y.cozum.kimlik tur %}?ad={{ p.ad|urlencode }}{{ rapor_ek }}">{{ p.ad }}</a></td>
+      {% for gun, saat, nobet in p.gun_ozeti %}
+        <td class="center{% if nobet %} nobet-gun{% endif %}">{% if saat %}{{ saat }}{% else %}<span class="empty-cell">·</span>{% endif %}</td>
+      {% endfor %}
+      <td class="center"><strong>{{ p.haftalik_saat }}</strong></td>
+      <td class="center">{{ p.gun_sayisi }}</td>
+      {% if tur == "derslik" %}<td class="center">%{{ p.doluluk }}</td>{% else %}<td class="center">{{ p.bosluk }}</td>{% endif %}
+      {% if tur == "ogretmen" %}
+        <td>{% if p.nobet %}<span class="hp-meta-chip hp-chip-nobet">{{ p.nobet_metni }}</span>{% endif %}</td>
+        <td>{% if p.rehberlik %}<span class="hp-meta-chip hp-chip-rehber">{{ p.rehberlik|join:", " }}</span>{% endif %}</td>
+        <td>{% for k in p.kulupler %}<span class="hp-meta-chip hp-chip-kulup">{{ k }}</span> {% endfor %}</td>
+      {% endif %}
+      {% if tur == "sinif" %}<td>{{ p.rehber_ogretmen|default:"—" }}</td>{% endif %}
+    </tr>
+  {% empty %}
+    <tr><td colspan="12" class="empty-cell">Bu çözümde {{ tur_adi|lower }} yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if y.yumusak_catismalar %}
+<details class="hp-kart mt-20"><summary>FET Yumuşak Kısıt İhlalleri</summary>
+<pre>{{ y.yumusak_catismalar }}</pre></details>
+{% endif %}
+{% endblock %}
+{% block betik %}
+<script>
+  const kucuk = s => s.toLocaleLowerCase("tr");
+  document.getElementById("ara").addEventListener("input", e => {
+    const q = kucuk(e.target.value.trim());
+    for (const tr of document.querySelectorAll("#tablo tbody tr"))
+      tr.hidden = q && !kucuk(tr.querySelector("td").textContent).includes(q);
+  });
+</script>
+<script>
+  // Uygulama tarihi takvimden seçilir. Yayındaki programda veritabanına kaydedilir; Tebliğ Yazıları bağlantıları
+  // tarihi ?tarih=gg.aa.yyyy olarak taşır.
+  (function () {
+    var k = document.getElementById("uyg-tarih"); if (!k) return;
+    var d = document.getElementById("uyg-durum");
+    function gg(iso) { var p = iso.split("-"); return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : ""; }
+    function guncelle() {
+      document.querySelectorAll("a.tebligat-bag").forEach(function (a) {
+        var u = new URL(a.getAttribute("href"), location.href); u.searchParams.set("tarih", gg(k.value));
+        a.href = u.pathname + u.search;
+      });
+    }
+    k.addEventListener("change", function () {
+      guncelle();
+      if (!k.dataset.kayit || !k.value) { d.textContent = k.dataset.kayit ? "" : "(yayında değil: kaydedilmez)"; return; }
+      var f = new FormData(); f.append("tarih", k.value); f.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+      fetch(k.dataset.kayit, {method: "POST", body: f}).then(function (r) { return r.json(); })
+        .then(function (j) { d.textContent = j.tamam ? "Kaydedildi: " + j.tarih : j.mesaj; })
+        .catch(function () { d.textContent = "Kaydedilemedi."; });
+    });
+    guncelle();
+  })();
+</script>
+{% endblock %}

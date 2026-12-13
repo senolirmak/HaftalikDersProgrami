@@ -1,0 +1,13 @@
+{# Okul Yönetim verisinin (rehberlik, sosyal kulüp) durumu ve güncelleme düğmesi. Bağlam: gorevler #}
+<div class="okul-veri ml-auto">
+  {% if gorevler.aktarim %}
+    <span>Rehberlik / sosyal kulüp: <strong>{{ gorevler.egitim_yili }}</strong>
+      <span class="text-muted">· {{ gorevler.aktarim.zaman|date:"d.m.Y H:i" }} tarihinde Okul Yönetim'den alındı</span></span>
+  {% else %}
+    <span class="text-muted">Rehberlik ve sosyal kulüp bilgisi henüz Okul Yönetim'den alınmadı.</span>
+  {% endif %}
+  <form method="post" action="{% url 'timetableprogram:okul_guncelle' %}">
+    {% csrf_token %}<input type="hidden" name="geri" value="{{ request.get_full_path }}">
+    <button class="btn btn-sm btn-light" type="submit">Okul Yönetim'den Güncelle</button>
+  </form>
+</div>

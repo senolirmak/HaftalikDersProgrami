@@ -1,0 +1,17 @@
+<nav class="fk-yan arac-menu" aria-label="İyileştirme araçları">
+  <a class="yan-baglanti" href="{% url 'timetablekopru:baslangic' %}">← Tüm çalışmalar</a>
+  <div class="bolum-bas" style="padding:10px 12px 4px">Seçili çalışma</div>
+  <div style="padding:0 12px 8px;font-weight:600;font-size:14px;overflow-wrap:anywhere">{{ calisma.ad }}</div>
+  <a class="yan-baglanti" style="--renk:#1F5FBF" href="{% url 'timetablekopru:ana' calisma.pk %}">Ayarlar<small class="yan-alt">Veri · Kısıt · Özel ayarlar</small></a>
+  <a class="yan-baglanti aktif" style="--renk:#1B7A43" href="{% url 'timetablekopru:uretim_iyilestirme' calisma.pk %}">Üretim ve İyileştirme<small class="yan-alt">fet-cl çalıştır, çözümü iyileştir</small></a>
+  <a class="yan-baglanti" style="--renk:#B45309" href="{% url 'timetablekopru:cozumler' calisma.pk %}">Çözümler{% if cozum_sayisi %} <span class="hap ok" style="margin-left:4px">{{ cozum_sayisi }}</span>{% endif %}<small class="yan-alt">Bu çalışmanın sonuçları</small></a>
+  <div class="bolum-bas" style="padding:14px 12px 4px">İyileştirme araçları</div>
+  <div class="arac-hedef">Hedef: <b>run_{{ r.no }}</b> · {{ r.secili_deneme }}<small>Seçilen araç bu çalıştırmanın güncel tablosunu iyileştirir.</small></div>
+  {% if ayri_sayfa %}<a class="arac-baglanti" href="{% url 'timetablekopru:iyilestirme' calisma.pk r.pk %}#onerilen">Önerilen akış<small>tavan + pencere</small></a>{% else %}<button type="button" data-git="onerilen">Önerilen akış<small>tavan + pencere</small></button>{% endif %}
+  {% if ayri_sayfa %}<a class="arac-baglanti" href="{% url 'timetablekopru:iyilestirme' calisma.pk r.pk %}#odak">Öğretmen odaklı<small>seçilen öğretmenler</small></a>{% else %}<button type="button" data-git="odak">Öğretmen odaklı<small>seçilen öğretmenler</small></button>{% endif %}
+  {% if ayri_sayfa %}<a class="arac-baglanti" href="{% url 'timetablekopru:iyilestirme' calisma.pk r.pk %}#isler">İyileştirme işleri{% if otomatik_suruyor %} <span class="hap mavi">sürüyor</span>{% elif otomatik %} <span class="hap gri">{{ otomatik|length }}</span>{% endif %}<small>sonucu içe al</small></a>{% else %}<button type="button" data-git="isler">İyileştirme işleri{% if otomatik_suruyor %} <span class="hap mavi">sürüyor</span>{% elif otomatik %} <span class="hap gri">{{ otomatik|length }}</span>{% endif %}<small>sonucu içe al</small></button>{% endif %}
+  {% if yedekler %}{% if ayri_sayfa %}<a class="arac-baglanti" href="{% url 'timetablekopru:iyilestirme' calisma.pk r.pk %}#yedek">Yedekler <span class="hap gri">{{ yedekler|length }}</span><small>geri yükle</small></a>{% else %}<button type="button" data-git="yedek">Yedekler <span class="hap gri">{{ yedekler|length }}</span><small>geri yükle</small></button>{% endif %}{% endif %}
+  <a class="arac-baglanti{% if program_sayfasi %} aktif{% endif %}" href="{% url 'timetablekopru:program' calisma.pk r.pk %}">Haftalık program<small>tablo, sürükle-bırak, kilit</small></a>
+  <a class="arac-baglanti{% if nobet_sayfasi %} aktif{% endif %}" href="{% url 'timetablekopru:nobet_cizelgesi' calisma.pk r.pk %}">Haftalık nöbet çizelgesi<small>gün gün nöbetçiler</small></a>
+  {% if ayri_sayfa %}<a class="arac-baglanti" href="{% url 'timetablekopru:iyilestirme' calisma.pk r.pk %}#gelismis">Gelişmiş<small>adım adım seçim, tek amaçlı arama</small></a>{% else %}<button type="button" data-git="gelismis">Gelişmiş<small>adım adım seçim, tek amaçlı arama</small></button>{% endif %}
+</nav>

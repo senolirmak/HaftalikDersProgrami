@@ -1,0 +1,29 @@
+{% extends "timetablekopru/base.html" %}
+{% comment %}
+KÖK ŞABLON — çalışmalar sonunda üretilen (uygulanan/yayına alınan) HAFTALIK PROGRAMLAR için ortak çatı.
+Bir Haftalık Program, bir çalışma ağacının uygulanmış çözümüdür; bu çatı çalışma menüsünü (Ayarlar, Üretim,
+Çözümler) göstermez, yalnız ana menüye dönüş sunar. Haftalık Programa ait sayfalar bu şablonu genişletir ve
+`program_icerik` bloğunu doldurur. Geri bağlantısı `program_geri_url`/`program_geri_url2` ve `program_geri_etiket` bloklarıyla değiştirilir.
+Bağlam: calisma (yoksa program_adi), uygulama (UygulananCalisma | None), cozum (Cozum | None).
+{% endcomment %}
+{% block baslik %}{% block program_baslik %}Haftalık Program{% endblock %}{% endblock %}
+{% block geri_dugme %}<a class="fk-geri" href="{% block program_geri_url %}{% url 'timetablekopru:baslangic' %}{% endblock %}" aria-label="Geri" title="Geri">
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></a>{% endblock %}
+{% block ust_dugmeler %}<a class="btn gri" href="{% block program_geri_url2 %}{% url 'timetablekopru:baslangic' %}{% endblock %}">← {% block program_geri_etiket %}Ana Menü{% endblock %}</a>{% endblock %}
+{% block icerik %}
+<main class="fk-ana" style="padding-top:28px;gap:24px">
+  <div>
+    <div class="fk-adim">Haftalık Program</div>
+    <h1 style="margin:0;font-size:22px;font-weight:700">{% block program_sayfa_basligi %}{{ calisma.ad|default:program_adi }}{% endblock %}</h1>
+    {% if calisma %}<p class="aciklama" style="margin-top:4px">{{ calisma.egitim_yili }} {{ calisma.donem }}{% if calisma.okul %} · {{ calisma.okul.ad }}{% endif %}</p>{% endif %}
+  </div>
+  {% if uygulama %}
+  <div class="bilgi-kutu {% if uygulama.aktif %}ok{% endif %}" role="status">
+    <span><b>{% if uygulama.aktif %}Yayındaki program{% else %}Önceki yayın (pasif){% endif %}</b> · uygulandı {{ uygulama.uygulama_tarihi|date:"d.m.Y H:i" }}
+      {% if uygulama.yururluk_tarihi %}· yürürlük {{ uygulama.yururluk_tarihi|date:"d.m.Y" }}{% endif %}
+      {% if uygulama.eokul_aktarim %}· e-Okul'a aktarıldı {{ uygulama.eokul_aktarim|date:"d.m.Y H:i" }}{% endif %}</span>
+  </div>
+  {% endif %}
+  {% block program_icerik %}{% endblock %}
+</main>
+{% endblock %}

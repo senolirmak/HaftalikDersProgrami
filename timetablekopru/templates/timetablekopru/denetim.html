@@ -1,0 +1,12 @@
+{% extends "timetablekopru/base.html" %}
+{% block baslik %}Denetim raporu{% endblock %}
+{% block geri %}{% url 'timetablekopru:iyilestirme' calisma.pk r.pk %}{% endblock %}
+{% block adim %}İyileştirmeler · run_{{ r.no }} / {{ r.secili_deneme }}{% endblock %}
+{% block sayfa_basligi %}Denetim raporu{% endblock %}
+{% block icerik %}
+<main class="fk-ana">
+  <p class="aciklama">Program FET'ten bağımsız olarak denetlendi: çakışmalar, kapalı saatler, derslikler, gün/boşluk/günlük sınır
+    kuralları, "farklı günlerde", nöbet kuralları. Kurallar bu çalıştırmanın <code>kurallar.json</code>'undan; elle yapılan değişiklikler dahildir.</p>
+  {% include "timetablekopru/_denetim_rapor.html" %}
+</main>
+{% endblock %}

@@ -1,0 +1,69 @@
+/* Ortak stiller: renk değişkenleri, üst çubuk ve düğmeler.
+   Hem timetablekopru sayfaları (timetablekopru.css) hem timetableprogram/eokul sayfaları (okul.css) bunu yükler;
+   okul.css'den SONRA yüklenir, böylece iki ailede de düğme ve başlık çubuğu aynı görünür. */
+:root{
+  --zemin:#F4F6F9;--kart:#FFFFFF;--kenar:#E3E6EB;--ince:#EEF0F3;--metin:#16191F;--ikincil:#5B6270;--koyu-ikincil:#3B414D;
+  --mavi:#1F5FBF;--mavi-koyu:#174A96;--secili:#E8F0FC;--acik-mavi:#F5F9FF;
+  --ok:#1B7A43;--ok-koyu:#14602F;--ok-z:#E6F4EC;--uyari:#9A4A06;--uyari-z:#FDF0E1;--uyari-k:#F3D3AE;--uyari-m:#5C3204;
+  --hata:#8A1F14;--hata-z:#F6D9D6;--tehlike:#C0392B;--tehlike-koyu:#9B2C20;--gri:#4A5160;--gri-z:#EDEFF3;--girdi-k:#D5D9E0;--baslik-z:#F8F9FB;
+}
+
+/* ---- Üst çubuk: tüm sayfalarda aynı ---- */
+.fk-ust{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:12px 32px;background:#fff;
+  border-top:3px solid var(--mavi);border-bottom:1px solid var(--kenar);box-shadow:0 1px 3px rgba(20,40,80,.05);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;color:var(--metin)}
+.fk-ust .sol{display:flex;align-items:center;gap:14px;min-width:0}
+.fk-ust .sag{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.fk-ust a{text-decoration:none}
+.fk-logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--mavi),var(--mavi-koyu));display:flex;align-items:center;justify-content:center;flex:none}
+.fk-marka{display:flex;align-items:center;gap:12px;color:inherit!important}
+.fk-uygulama{font-size:18px;font-weight:700;color:var(--metin);line-height:1.2}
+.fk-alt{font-size:13px;color:var(--ikincil)}
+.fk-geri{width:40px;height:40px;border:1px solid var(--girdi-k);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--metin)!important;flex:none;background:#fff}
+.fk-geri:hover{border-color:var(--mavi);color:var(--mavi)!important}
+.fk-sayfa{padding-left:14px;border-left:1px solid var(--kenar);min-width:0}
+.fk-sayfa:has(h1:empty){display:none}
+.fk-adim{font-size:12px;color:var(--ikincil)}
+.fk-ust h1{margin:0;font-size:18px;font-weight:700;color:var(--metin);font-family:inherit}
+.fk-calisma{display:flex;align-items:center;gap:12px;padding:6px 14px;border:1px solid var(--girdi-k);border-radius:8px;color:var(--metin)!important;background:#fff}
+.fk-calisma:hover{border-color:var(--mavi)}
+.fk-calisma .k{font-size:12px;color:var(--ikincil)}.fk-calisma .a{font-size:14px;font-weight:600}
+.fk-calisma .d{font-size:13px;font-weight:600;color:var(--mavi)}
+.fk-kimlik{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;font-size:12px;color:var(--ikincil)}
+.fk-kimlik a{color:var(--metin)!important;font-weight:600;font-size:13px}.fk-kimlik a:hover{color:var(--mavi)!important}
+.fk-ust form{margin:0}
+
+/* ---- Düğmeler: tek biçim, anlama göre renk ----
+   .btn (varsayılan, mavi) · .ok (yeşil: kaydet/uygula/ekle) · .tehlike (kırmızı: sil/kaldır/durdur)
+   .uyari (turuncu) · .gri (nötr: vazgeç/kapat/çıkış) · .kucuk (küçük) · .tam (tam genişlik) */
+.btn,.btn-primary,.btn-success,.btn-danger,.btn-warning,.btn-info,.btn-dark,.btn-light{
+  --d:var(--mavi);--dh:var(--mavi-koyu);
+  font:inherit;font-size:14px;font-weight:600;line-height:1.2;padding:9px 16px;border:1px solid var(--d);border-radius:8px;
+  background:var(--d);color:#fff!important;cursor:pointer;text-decoration:none!important;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 1px 2px rgba(20,40,80,.14);transition:background .15s,border-color .15s,box-shadow .15s;filter:none}
+.btn:hover,.btn-primary:hover,.btn-success:hover,.btn-danger:hover,.btn-warning:hover,.btn-info:hover,.btn-dark:hover,.btn-light:hover{
+  background:var(--dh);border-color:var(--dh);box-shadow:0 2px 6px rgba(20,40,80,.2);filter:none}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:3px solid #9DBCEB;outline-offset:1px}
+.btn.ok,.btn-success{--d:var(--ok);--dh:var(--ok-koyu)}
+.btn.tehlike,.btn-danger{--d:var(--tehlike);--dh:var(--tehlike-koyu)}
+.btn.uyari,.btn-warning{--d:#B45309;--dh:#92400E}
+.btn-info{--d:#0E7490;--dh:#155E75}
+.btn-dark{--d:#334155;--dh:#1E293B}
+.btn.gri,.btn-light{--d:#fff;--dh:var(--gri-z);background:var(--d);border-color:var(--girdi-k);color:var(--koyu-ikincil)!important;box-shadow:none}
+.btn.gri:hover,.btn-light:hover{border-color:#A9B0BC;background:var(--gri-z)}
+.btn.kucuk,.btn-sm{font-size:13px;padding:6px 12px}
+.btn-lg{font-size:15px;padding:11px 20px}
+.btn.tam{width:100%;padding:12px 18px;font-size:15px}
+.btn[disabled],.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.table td a.btn,.table td a.btn:hover{color:#fff!important}
+.table td a.btn.gri,.table td a.btn-light{color:var(--koyu-ikincil)!important}
+.ikon-btn{border:0;background:none;color:var(--ikincil);padding:4px;cursor:pointer}
+.ikon-btn:hover{color:var(--hata)}
+form.satir-ici{display:inline}
+
+/* etiketler (üst çubukta da kullanılır) */
+.hap{display:inline-block;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.hap.ok{color:var(--ok);background:var(--ok-z)}.hap.uyari{color:var(--uyari);background:var(--uyari-z)}
+.hap.gri{color:var(--gri);background:var(--gri-z)}.hap.hata{color:var(--hata);background:var(--hata-z)}
+.hap.mavi{color:var(--mavi);background:var(--secili)}

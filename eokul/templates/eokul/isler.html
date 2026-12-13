@@ -1,0 +1,22 @@
+{% extends "timetableprogram/base.html" %}
+{% block baslik %}E-Okul Giriş Kayıtları{% endblock %}
+{% block icerik %}
+<h2 class="page-title page-title-mb">E-Okul Giriş Kayıtları</h2>
+{% if isler %}
+<div class="table-responsive"><table class="table">
+  <thead><tr><th>Başlangıç</th><th>Çözüm</th><th>Şubeler</th><th class="center">Durum</th></tr></thead>
+  <tbody>
+  {% for i in isler %}
+    <tr>
+      <td><a href="{% url 'eokul:is' i.kimlik %}">{{ i.bilgi.baslangic|default:i.kimlik }}</a></td>
+      <td class="text-muted" style="font-size:.85em">{{ i.bilgi.cozum }}</td>
+      <td>{% if i.bilgi.subeler == "hepsi" %}tüm şubeler{% else %}{{ i.bilgi.subeler|join:", " }}{% endif %}</td>
+      <td class="center">{% include "eokul/_durum.html" with d=i.durum %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<div class="msg-box msg-info">Henüz web'den başlatılmış bir E-Okul girişi yok.</div>
+{% endif %}
+{% endblock %}

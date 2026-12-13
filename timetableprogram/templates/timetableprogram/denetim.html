@@ -1,0 +1,18 @@
+{% extends "timetableprogram/base.html" %}
+{% block baslik %}Denetim · {{ c.calisma }}{% endblock %}
+{% block icerik %}
+<div class="flex-between page-title-mb">
+  <h2 class="page-title">Denetim raporu <small>{{ c.calisma }}</small></h2>
+  <span><a href="{% url 'timetableprogram:liste' c.kimlik 'ogretmen' %}">← Programlar</a></span>
+</div>
+<p class="help-text">Program FET'ten bağımsız olarak denetlendi (<code>timetable_dogrula</code> ile aynı): çakışmalar, kapalı saatler, derslikler,
+  gün/boşluk/günlük sınır kuralları, 'farklı günlerde', nöbet kuralları. Kurallar çözümün kendi <code>kurallar.json</code>'undan,
+  nöbet listesi {% if nobet_dosyasi %}<code>{{ nobet_dosyasi.name }}</code>{% else %}(yok){% endif %} dosyasından.</p>
+<div class="dt-kutu {% if rapor.hatalar %}dt-gecersiz{% else %}dt-gecerli{% endif %}">
+  <h4>{% if rapor.hatalar %}✗ {{ rapor.hatalar|length }} zorunlu kural ihlali{% else %}✓ Zorunlu kural ihlali yok{% endif %}</h4>
+  <table style="max-width:720px">{% for k, v in rapor.ozet.items %}<tr><td>{{ k }}</td><td><strong>{{ v }}</strong></td></tr>{% endfor %}</table>
+  {% if rapor.hatalar %}<h4 style="margin-top:20px">Zorunlu ihlaller</h4><ul>{% for h in rapor.hatalar %}<li class="dt-hata">{{ h }}</li>{% endfor %}</ul>{% endif %}
+  {% if rapor.bilgiler %}<details{% if not rapor.hatalar %} open{% endif %}><summary>Yumuşak İhlaller ve Bilgiler ({{ rapor.bilgiler|length }})</summary>
+    <ul>{% for b in rapor.bilgiler %}<li class="dt-bilgi">{{ b }}</li>{% endfor %}</ul></details>{% endif %}
+</div>
+{% endblock %}

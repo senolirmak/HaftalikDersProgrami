@@ -1,0 +1,14 @@
+{% if uygulama_kilidi %}
+<div class="kalite-seridi" style="background:var(--uyari-z);color:var(--uyari-m);padding:7px 32px" role="status"><b>Uygulandı ve kilitli:</b> öneriler görüntülenebilir; tablo, kilit, içe alma ve iş başlatma işlemleri kapalıdır. Düzenlemek için Çözümler sayfasından uygulamayı geri alın ya da çalışmayı kopyalayın.</div>
+{% endif %}
+{% if ozet %}
+<section class="kalite-seridi" aria-label="Program özeti">
+  <span class="ks-baslik">Program özeti</span>
+  <span class="ks"><span class="e">Toplam öğretmen boşluğu</span><b>{{ ozet.bosluk }} saat</b></span>
+  <span class="ks"><span class="e">4+ boşluklu öğretmen</span><b>{{ ozet.bosluk4 }}</b></span>
+  <span class="ks"><span class="e">Yumuşak kısıt ihlali</span><b>{{ ozet.yumusak }}</b></span>
+  <span class="ks"><span class="e">Nöbet uygunluğu</span><b class="{% if ozet.nobet_gun and ozet.nobet_uygun == ozet.nobet_gun %}renk-ok{% elif ozet.nobet_gun %}renk-uyari{% endif %}">{% if ozet.nobet_gun %}{{ ozet.nobet_uygun }} / {{ ozet.nobet_gun }} gün{% else %}–{% endif %}</b></span>
+  <span class="ks{% if ozet.zorunlu %} hata{% endif %}"{% if ozet.zorunlu %} title="{% for h in ozet.hatalar|slice:":6" %}{{ h }}&#10;{% endfor %}"{% endif %}><span class="e">Zorunlu ihlal</span><b class="{% if ozet.zorunlu %}renk-hata{% else %}renk-ok{% endif %}">{{ ozet.zorunlu }}</b></span>
+  <a class="ks-bag" href="{% url 'timetablekopru:denetim' calisma.pk r.pk %}">Denetim raporu →</a>
+</section>
+{% endif %}

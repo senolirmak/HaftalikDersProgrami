@@ -1,0 +1,261 @@
+{% extends "timetablekopru/base.html" %}
+{% load timetablekopru_ek %}
+{% block baslik %}Kısıtlar{% endblock %}
+{% block sayfa_basligi %}Kısıtlar{% endblock %}
+{% block ust_dugmeler %}
+<details style="position:relative">
+  <summary class="btn ana" style="list-style:none">+ Kısıt Ekle</summary>
+  <div class="kart" style="position:absolute;right:0;top:46px;z-index:5;min-width:280px;padding:6px 0">
+    {% for t in katalog %}<a class="r" style="padding:9px 14px" href="?kategori={{ kategori }}&yeni={{ t.anahtar }}">{{ t.ad }}</a>{% empty %}<span class="r soluk">Bu kategoride tür yok</span>{% endfor %}
+  </div>
+</details>
+{% endblock %}
+{% block icerik %}
+<main class="fk-ana yan">
+  <section class="kart tasma genis" aria-label="Kısıt listesi">
+    <div class="sekmeler" style="padding:12px 16px;border-bottom:1px solid var(--ince)">
+      {% for k, ad in kategoriler %}<a class="sekme kucuk{% if k == kategori %} secili{% endif %}" href="?kategori={{ k }}">{{ ad }}{% if sayilar|get_item:k %} · {{ sayilar|get_item:k }}{% endif %}</a>{% endfor %}
+    </div>
+    {% for k in liste %}
+    <div class="r{% if duzenle and duzenle.pk == k.pk or panel.k and panel.k.pk == k.pk %} secili{% endif %}">
+      <a class="g" href="?kategori={{ kategori }}&duzenle={{ k.pk }}" style="text-decoration:none;color:inherit" title="FET: {{ k.fet }}"><b>{{ k.ad }}</b><small>{{ k.ozet }}{% if k.aciklama %} · {{ k.aciklama }}{% endif %}</small></a>
+      <span style="font-size:13px" class="soluk">Ağırlık %{{ k.agirlik|floatformat:"-1" }}</span>
+      <form method="post" class="satir-ici ac-kapa">{% csrf_token %}<input type="hidden" name="islem" value="ac_kapa"><input type="hidden" name="kisit" value="{{ k.pk }}"><input type="hidden" name="kategori" value="{{ kategori }}">
+        <label class="onay" style="font-size:13px"><input type="checkbox"{% if k.aktif %} checked{% endif %} style="width:18px;height:18px" onchange="acKapa(this)"> <span>{% if k.aktif %}Açık{% else %}Kapalı{% endif %}</span></label></form>
+    </div>
+    {% empty %}
+    <div class="r"><span class="g soluk">Bu kategoride kısıt yok. "+ Kısıt ekle" ile ekleyin.</span></div>
+    {% endfor %}
+    {% if cuma %}
+    <div class="r" style="background:var(--baslik-z)">
+      <a class="g" href="{% url 'timetablekopru:ozel' calisma.pk %}" style="text-decoration:none;color:inherit"><b>Cuma namazı (uygun olmadığı zamanlar)</b><small>{{ cuma.ozet }} · Özel Ayarlar'dan yönetilir; öğretmenin kapalı saatleriyle tek kısıtta birleşir</small></a>
+      <span style="font-size:13px" class="soluk">Ağırlık %100</span>
+      <span class="hap {% if cuma.aktif %}ok{% else %}gri{% endif %}">{% if cuma.aktif %}Açık{% else %}Kapalı{% endif %}</span>
+    </div>
+    {% endif %}
+  </section>
+
+  {% if panel %}
+  <form method="post" class="kart ic dar" style="padding:20px;gap:14px" aria-label="Kısıt düzenleme" id="panel">
+    {% csrf_token %}
+    <input type="hidden" name="tur" value="{{ panel.tur }}"><input type="hidden" name="kategori" value="{{ kategori }}">
+    {% if panel.k %}<input type="hidden" name="kisit" value="{{ panel.k.pk }}">{% endif %}
+    <h2>{{ panel.ad }}{% if not panel.k %} <span class="hap mavi">yeni</span>{% endif %}</h2>
+    {% if panel.izgara %}
+      <label class="alan">{% if panel.alan == "ogretmen" %}Öğretmen{% elif panel.alan == "sube" %}Şube{% else %}Derslik{% endif %}
+        <select name="{{ panel.alan }}" onchange="location.href='?kategori={{ kategori }}&yeni={{ panel.tur }}&{{ panel.alan }}='+encodeURIComponent(this.value)">
+          {% for x, n in panel.secenekler %}<option value="{{ x }}"{% if x == panel.kim %} selected{% endif %}>{{ x }}{% if n %} · {{ n }} saat kapalı{% endif %}</option>{% endfor %}</select></label>
+      <input type="hidden" name="kapali_json" id="kapali_json">
+      <table class="izgara" id="izgara">
+        <thead><tr><th>Saat</th>{% for g in calisma.gunler %}<th class="tik{% if panel.tam_gun|index:forloop.counter0 %} x{% endif %}" data-gun="{{ g }}" title="Tüm gün">{{ gun_kisa|get_item:g|default:g }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for no, gunler in panel.satirlar %}
+          <tr><th>{{ no }}</th>{% for g, x in gunler %}<td class="tik{% if x %} x{% endif %}" data-gun="{{ g }}" data-no="{{ no }}">{% if x %}✕{% endif %}</td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% if panel.agirliklar is not None %}
+      <div class="kart tasma" aria-label="{{ panel.kim }} için uygulanan kısıtlar" style="box-shadow:none">
+        <div class="r" style="background:var(--baslik-z)"><small class="g"><b>{{ panel.kim }}</b> · uygulanan kısıtlar</small></div>
+        {% for a in panel.agirliklar %}
+        <div class="r">
+          <a class="g" href="?kategori={{ kategori }}&duzenle={{ a.pk }}" style="text-decoration:none;color:inherit" title="FET: {{ a.fet }}"><b>{{ a.ad }}</b><small>{{ a.ozet }}{% if a.not %} · <span class="renk-uyari">{{ a.not }}</span>{% endif %}</small></a>
+          <span style="font-size:13px" class="soluk">Ağırlık %{{ a.agirlik|floatformat:"-1" }}</span>
+          <label class="onay" style="font-size:13px"><input type="checkbox"{% if a.aktif %} checked{% endif %} style="width:18px;height:18px" data-kisit="{{ a.pk }}" onchange="acKapaKisit(this)"> <span>{% if a.aktif %}Açık{% else %}Kapalı{% endif %}</span></label>
+        </div>
+        {% empty %}
+        <div class="r"><span class="g soluk">Bu öğretmene uygulanan genel kısıt yok.</span></div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <p class="aciklama">Hücreye tıklayarak saati kapatın, gün başlığına tıklayarak tüm günü. Bu kısıt yalnızca %100 ağırlık alır{% if panel.alan == "ogretmen" %}; öğretmen başına tek kısıt olarak FET'e gider{% endif %}.</p>
+      {% if panel.cuma_notu %}<p class="aciklama">{{ panel.cuma_notu }}</p>{% endif %}
+      {% if panel.kapasite %}
+      <div class="bilgi-kutu kucuk{% if panel.kapasite.sigar %} ok{% else %} hata{% endif %}" id="kapasite">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
+        <span>Kontrol: {{ panel.kapasite.metin }} Değişiklik kaydedilince yeniden hesaplanır.</span>
+      </div>
+      {% endif %}
+    {% elif panel.form %}
+      <input type="hidden" name="form_modu" value="1">
+      {% if not panel.yalniz_100 %}<label class="alan">Ağırlık (%)<input type="number" name="agirlik" min="0" max="100" step="0.5" value="{{ panel.k.agirlik|default:100|floatformat:'-1' }}"></label>{% endif %}
+      {% for f in panel.form %}
+        {% if f.a.tip == "sayi" %}
+          <label class="alan"><span>{{ f.a.etiket }}{% if f.ust is not None %} <span class="soluk">({{ f.a.en_az }}–{{ f.ust }})</span>{% endif %}</span>
+            <input type="number" name="{{ f.ad }}" min="{{ f.a.en_az }}"{% if f.ust is not None %} max="{{ f.ust }}"{% endif %} step="1" required value="{{ f.deger|default_if_none:'' }}" style="max-width:140px"></label>
+          {% if f.a.yardim %}<p class="aciklama" style="margin-top:-8px">{{ f.a.yardim }}</p>{% endif %}
+        {% elif f.a.tip == "evet" %}
+          <label class="onay"><input type="checkbox" name="{{ f.ad }}" value="1"{% if f.deger %} checked{% endif %} style="width:18px;height:18px"> {{ f.a.etiket }}</label>
+        {% elif f.a.tip == "kimler" or f.a.tip == "liste" %}
+          <fieldset class="secim" data-secim>
+            <legend class="alan" style="padding:0">{{ f.a.etiket }}</legend>
+            {% if f.a.tip == "kimler" %}
+            <div class="satir" style="gap:16px">
+              <label class="onay"><input type="radio" name="{{ f.ad }}_mod" value="tumu"{% if f.mod == "tumu" %} checked{% endif %} data-mod> Tüm {% if f.a.kaynak == "sube" %}şubeler{% else %}öğretmenler{% endif %}</label>
+              <label class="onay"><input type="radio" name="{{ f.ad }}_mod" value="secili"{% if f.mod == "secili" %} checked{% endif %} data-mod> Seçilenler</label>
+            </div>
+            {% endif %}
+            <div class="secim-kutu" data-kutu{% if f.a.tip == "kimler" and f.mod == "tumu" %} hidden{% endif %}>
+              <input type="search" placeholder="Ara…" data-ara aria-label="{{ f.a.etiket }} içinde ara">
+              <div class="satir" style="gap:8px;justify-content:space-between;align-items:center">
+                <span class="soluk" style="font-size:13px"><b data-sayac>{{ f.secili_sayi }}</b> seçili</span>
+                <label class="onay" style="font-size:13px"><input type="checkbox" data-yalniz> Yalnız seçilenler</label>
+              </div>
+              <div class="satir" style="gap:8px">
+                <button type="button" class="btn kucuk" data-hepsi>Görünenleri Seç</button>
+                <button type="button" class="btn kucuk tehlike" data-temizle>Temizle</button>
+              </div>
+              <div class="secim-liste">
+                {% for x in f.secenekler %}
+                <label data-ad="{{ x.ad }}"><input type="checkbox" name="{{ f.ad }}" value="{{ x.ad }}"{% if x.secili %} checked{% endif %}>
+                  <span class="s-ad">{{ x.ad }}{% if x.brans %}<small class="{% if x.yok %}renk-uyari{% else %}soluk{% endif %}">{{ x.brans }}</small>{% endif %}</span>{% if x.yuk %}<small class="s-yuk soluk">{{ x.yuk }}</small>{% endif %}</label>
+                {% endfor %}
+              </div>
+            </div>
+            {% if f.a.yardim %}<p class="aciklama">{{ f.a.yardim }}</p>{% endif %}
+          </fieldset>
+        {% elif f.a.tip == "istisna" %}
+          <fieldset class="secim" data-istisna>
+            <legend class="alan" style="padding:0">{{ f.a.etiket }}</legend>
+            <table class="fk-t istisna-t">
+              <thead><tr><th>Öğretmen</th><th style="width:90px">Değer</th><th style="width:40px"><span class="gizli">Kaldır</span></th></tr></thead>
+              <tbody>
+              {% for ad, deger in f.satirlar %}
+                <tr><td><select name="{{ f.ad }}_ad">{% for x in f.secenekler %}<option{% if x.ad == ad %} selected{% endif %}>{{ x.ad }}</option>{% endfor %}</select></td>
+                  <td><input type="number" name="{{ f.ad }}_deger" value="{{ deger }}" min="{{ f.a.en_az }}"{% if f.ust is not None %} max="{{ f.ust }}"{% endif %} required></td>
+                  <td><button type="button" class="btn kucuk tehlike" data-kaldir aria-label="Satırı kaldır">×</button></td></tr>
+              {% endfor %}
+              </tbody>
+              <template><tr><td><select name="{{ f.ad }}_ad"><option value="">— öğretmen seçin —</option>{% for x in f.secenekler %}{% if not x.yok %}<option>{{ x.ad }}</option>{% endif %}{% endfor %}</select></td>
+                <td><input type="number" name="{{ f.ad }}_deger" min="{{ f.a.en_az }}"{% if f.ust is not None %} max="{{ f.ust }}"{% endif %}></td>
+                <td><button type="button" class="btn kucuk tehlike" data-kaldir aria-label="Satırı kaldır">×</button></td></tr></template>
+            </table>
+            <button type="button" class="btn kucuk ok" data-ekle style="align-self:flex-start">+ Öğretmen Ekle</button>
+            {% if f.a.yardim %}<p class="aciklama">{{ f.a.yardim }}</p>{% endif %}
+          </fieldset>
+        {% elif f.a.tip == "gun_istisna" %}
+          <fieldset class="secim" data-istisna>
+            <legend class="alan" style="padding:0">{{ f.a.etiket }}</legend>
+            <table class="fk-t istisna-t">
+              <thead><tr><th>Öğretmen</th><th style="width:130px">Boş gün olamaz</th><th style="width:40px"><span class="gizli">Kaldır</span></th></tr></thead>
+              <tbody>
+              {% for ad, gun in f.satirlar %}
+                <tr><td><select name="{{ f.ad }}_ad">{% for x in f.secenekler %}<option{% if x.ad == ad %} selected{% endif %}>{{ x.ad }}</option>{% endfor %}</select></td>
+                  <td><select name="{{ f.ad }}_gun">{% for g in f.gunler %}<option{% if g == gun %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></td>
+                  <td><button type="button" class="btn kucuk tehlike" data-kaldir aria-label="Satırı kaldır">×</button></td></tr>
+              {% endfor %}
+              </tbody>
+              <template><tr><td><select name="{{ f.ad }}_ad"><option value="">— öğretmen seçin —</option>{% for x in f.secenekler %}{% if not x.yok %}<option>{{ x.ad }}</option>{% endif %}{% endfor %}</select></td>
+                <td><select name="{{ f.ad }}_gun"><option value="">— gün —</option>{% for g in f.gunler %}<option>{{ g }}</option>{% endfor %}</select></td>
+                <td><button type="button" class="btn kucuk tehlike" data-kaldir aria-label="Satırı kaldır">×</button></td></tr></template>
+            </table>
+            <button type="button" class="btn kucuk ok" data-ekle style="align-self:flex-start">+ Öğretmen Ekle</button>
+            {% if f.a.yardim %}<p class="aciklama">{{ f.a.yardim }}</p>{% endif %}
+          </fieldset>
+        {% endif %}
+      {% endfor %}
+      {% if panel.k %}<details class="aciklama"><summary>Kayıtlı Veri (JSON)</summary><pre style="white-space:pre-wrap;font-size:12px;margin:6px 0 0">{{ panel.kapsam_json }}</pre></details>{% endif %}
+    {% else %}
+      {% if not panel.yalniz_100 %}<label class="alan">Ağırlık (%)<input type="number" name="agirlik" min="0" max="100" step="0.5" value="{{ panel.k.agirlik|default:100|floatformat:'-1' }}"></label>{% endif %}
+      <label class="alan">Kapsam (JSON)
+        <textarea name="kapsam_json" rows="8" style="font-family:ui-monospace,monospace;font-size:13px">{{ panel.kapsam_json }}</textarea></label>
+      <p class="aciklama">{% if panel.tur == "ogretmen_max_gun" or panel.tur == "ogretmen_min_gun" %}"ogretmenler": "tumu" ya da ["AD SOYAD", …]; "deger": gün sayısı.
+        {% elif panel.tur == "ogretmen_min_saat" %}"deger": günlük en az ders; "haric": ["MÜDÜR ADI"] (hariç tutulanlar varsa her öğretmene ayrı kısıt yazılır); "bos_gun_serbest": true.
+        {% elif panel.tur == "ogretmen_max_saat" %}"deger": günde en fazla ders; "istisnalar": {"AD": 8}; "dengeli": true. Nöbet günü 3–4 ders kuralıyla birlikte hazırlamada uygulanır.
+        {% elif panel.tur == "ogretmen_max_bosluk" %}"deger": haftada en fazla boş saat; "nobetci_ek": nöbetçilere ek; "istisnalar": {"AD": 5}.
+        {% elif panel.tur == "ogle_arasi" %}"sonra": öğle arası bu dersten sonra; "agirlik": iyileştirme puanı. FET'e gitmez.
+        {% elif panel.tur == "sube_max_bosluk" %}"subeler": "tumu" ya da ["9/A", …]; "deger": haftalık en fazla boşluk.
+        {% elif panel.tur == "ders_ayni_gun" %}"min_gun": blok parçaları arası en az gün; "ardisik": aynı güne düşerse ardışık olsun. Tüm blok gruplarına uygulanır.{% endif %}</p>
+    {% endif %}
+    <label class="alan">Not<input name="aciklama" value="{{ panel.k.aciklama|default:'' }}" maxlength="200"></label>
+    <div class="satir" style="justify-content:space-between">
+      <button class="btn ana ok" type="submit">Kaydet</button>
+      {% if panel.k %}<button class="btn kucuk tehlike" type="submit" name="islem" value="sil" formnovalidate onclick="return confirm('Kısıt silinsin mi?')">Sil</button>{% endif %}
+    </div>
+  </form>
+  {% endif %}
+</main>
+{% endblock %}
+{% block betik %}
+<script>
+// Panel içindeki satırlar: panel zaten bir form olduğundan iç içe form yerine elle gönderilir
+function acKapaKisit(cb) {
+  const fd = new FormData();
+  fd.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
+  fd.append("islem", "ac_kapa"); fd.append("kisit", cb.dataset.kisit); fd.append("kategori", "{{ kategori }}");
+  fetch(location.pathname, {method: "POST", body: fd, headers: {"x-requested-with": "fetch"}})
+    .then(r => r.json()).then(j => {
+      document.querySelectorAll(`input[data-kisit="${cb.dataset.kisit}"], form.ac-kapa:has(input[name=kisit][value="${cb.dataset.kisit}"]) input[type=checkbox]`)
+        .forEach(x => { x.checked = j.aktif; x.nextElementSibling.textContent = j.aktif ? " Açık" : " Kapalı"; });
+    }).catch(() => location.reload());
+}
+function acKapa(cb) {
+  const f = cb.closest("form");
+  fetch(location.pathname, {method: "POST", body: new FormData(f), headers: {"x-requested-with": "fetch"}})
+    .then(r => r.json()).then(j => { cb.checked = j.aktif; cb.nextElementSibling.textContent = j.aktif ? " Açık" : " Kapalı"; })
+    .catch(() => f.submit());
+}
+document.querySelectorAll("[data-secim]").forEach(fs => {
+  const kutu = fs.querySelector("[data-kutu]"), sayac = fs.querySelector("[data-sayac]");
+  const kutular = () => [...fs.querySelectorAll(".secim-liste input[type=checkbox]")];
+  const say = () => { sayac.textContent = kutular().filter(x => x.checked).length; };
+  fs.querySelectorAll("[data-mod]").forEach(r => r.addEventListener("change", () => { kutu.hidden = r.value === "tumu" && r.checked; }));
+  const ara = fs.querySelector("[data-ara]"), yalniz = fs.querySelector("[data-yalniz]");
+  const suz = () => {
+    const q = ara.value.toLocaleLowerCase("tr");
+    fs.querySelectorAll(".secim-liste label").forEach(l => {
+      l.hidden = (q && !l.dataset.ad.toLocaleLowerCase("tr").includes(q)) || (yalniz.checked && !l.querySelector("input").checked);
+    });
+  };
+  ara.addEventListener("input", suz); yalniz.addEventListener("change", suz);
+  fs.querySelector("[data-hepsi]").addEventListener("click", () => { kutular().forEach(x => { if (!x.closest("label").hidden) x.checked = true; }); say(); });
+  fs.querySelector("[data-temizle]").addEventListener("click", () => { kutular().forEach(x => { x.checked = false; }); say(); });
+  fs.addEventListener("change", e => { if (e.target.closest(".secim-liste")) say(); });
+});
+document.querySelectorAll("[data-istisna]").forEach(fs => {
+  const tb = fs.querySelector("tbody"), sablon = fs.querySelector("template");
+  fs.querySelector("[data-ekle]").addEventListener("click", () => {
+    tb.appendChild(sablon.content.cloneNode(true));
+    const tr = tb.lastElementChild; tr.querySelectorAll("select, input").forEach(x => { x.required = true; });
+    tr.querySelector("select").focus();
+  });
+  fs.addEventListener("click", e => { const b = e.target.closest("[data-kaldir]"); if (b) b.closest("tr").remove(); });
+});
+const panelForm = document.getElementById("panel");
+if (panelForm) panelForm.addEventListener("submit", e => {
+  if (e.submitter && e.submitter.value === "sil") return;
+  for (const fs of panelForm.querySelectorAll("[data-secim]")) {
+    const mod = fs.querySelector("[data-mod]:checked");
+    const secili = fs.querySelectorAll(".secim-liste input:checked").length;
+    if (mod && mod.value === "secili" && !secili) {
+      e.preventDefault(); alert(fs.querySelector("legend").textContent.trim() + ": en az bir seçim yapın ya da 'Tüm' seçeneğini işaretleyin."); return;
+    }
+  }
+});
+(() => {
+  const t = document.getElementById("izgara"); if (!t) return;
+  const json = document.getElementById("kapali_json");
+  const yaz = () => {
+    const k = {};
+    t.querySelectorAll("td.x").forEach(td => (k[td.dataset.gun] ||= []).push(+td.dataset.no));
+    json.value = JSON.stringify(k);
+    t.querySelectorAll("th[data-gun]").forEach(th => {
+      const tds = t.querySelectorAll(`td[data-gun="${th.dataset.gun}"]`);
+      th.classList.toggle("x", [...tds].every(td => td.classList.contains("x")));
+    });
+  };
+  const ayarla = (td, x) => { td.classList.toggle("x", x); td.textContent = x ? "✕" : ""; };
+  t.addEventListener("click", e => {
+    const td = e.target.closest("td.tik"), th = e.target.closest("th.tik");
+    if (td) ayarla(td, !td.classList.contains("x"));
+    if (th) {
+      const tds = [...t.querySelectorAll(`td[data-gun="${th.dataset.gun}"]`)];
+      const hepsi = tds.every(x => x.classList.contains("x"));
+      tds.forEach(x => ayarla(x, !hepsi));
+    }
+    yaz();
+  });
+  yaz();
+})();
+</script>
+{% endblock %}

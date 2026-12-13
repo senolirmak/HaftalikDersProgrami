@@ -1,0 +1,15 @@
+{# Tek etkinliğin hücre içeriği. Bağlam: h (Hucre), p (Program) #}
+{# Bloğun devam saatleri de ilk saatle aynı biçimde basılır; bağlantıyı td.devam'ın kesikli üst çizgisi gösterir #}
+<div class="ders-adi">{{ h.kisa|default:h.ders }}</div>
+{% if p.tur == "ogretmen" %}
+  {% if h.siniflar %}<div class="sinif-adi">{{ h.siniflar|join:", " }}</div>{% endif %}
+  {% if h.odalar %}<div class="ikincil">📍 {{ h.odalar|join:", " }}</div>{% endif %}
+  {% if h.diger_ogretmenler %}<div class="ikincil">+ {{ h.diger_ogretmenler|join:", " }}</div>{% endif %}
+{% elif p.tur == "sinif" %}
+  {% if h.ogretmenler %}<div class="sinif-adi">{{ h.ogretmenler|join:", " }}</div>{% endif %}
+  {% if h.odalar %}<div class="ikincil">📍 {{ h.odalar|join:", " }}</div>{% endif %}
+  {% if h.siniflar|length > 1 %}<div class="ikincil">birlikte: {{ h.siniflar|join:", " }}</div>{% endif %}
+{% else %}
+  {% if h.siniflar %}<div class="sinif-adi">{{ h.siniflar|join:", " }}</div>{% endif %}
+  {% if h.ogretmenler %}<div class="ikincil">{{ h.ogretmenler|join:", " }}</div>{% endif %}
+{% endif %}

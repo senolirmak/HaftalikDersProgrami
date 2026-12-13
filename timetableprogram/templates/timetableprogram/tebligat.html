@@ -1,0 +1,98 @@
+{% load timetablekopru_ek %}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Haftalık Ders Programı Tebliği · {{ tarih }}</title>
+<style>
+  @page { size: A4 portrait; margin: 18mm 18mm 16mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: #fff; color: #000; font: 12pt/1.45 "Times New Roman", "Liberation Serif", serif; }
+  .arac { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #000; padding: 8px 16px; font: 14px sans-serif; }
+  .arac button { font-size: 14px; padding: 4px 14px; }
+  .yazi { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 18mm; page-break-after: always; break-after: page; display: flex; flex-direction: column; }
+  .yazi:last-child { page-break-after: auto; break-after: auto; }
+  .baslik { text-align: center; font-weight: bold; font-size: 11pt; line-height: 1.5; }
+  .sayi { display: flex; justify-content: space-between; margin-top: 14pt; }
+  .konu { margin-top: 2pt; }
+  .alici { margin-top: 8pt; text-align: center; font-weight: bold; }
+  .metin { margin-top: 8pt; text-indent: 8mm; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12pt; table-layout: fixed; }
+  th, td { border: 1px solid #000; padding: 3pt 4pt; text-align: center; vertical-align: middle; font-size: 10pt; line-height: 1.2; }
+  th { font-weight: bold; }
+  td { height: 11mm; }
+  col.s { width: 24mm; }
+  td.saat { font-weight: bold; }
+  td.saat small { display: block; font-weight: normal; font-size: 8.5pt; }
+  table.dersler { margin-top: 8pt; }
+  table.dersler td { height: auto; padding: 1.5pt 4pt; font-size: 9.5pt; }
+  td b.u { font-size: 7.5pt; line-height: 1.1; }
+  td { overflow-wrap: anywhere; }
+  td b { display: block; font-size: 10pt; }
+  tr.ogle td { height: 5mm; font-size: 8.5pt; font-style: italic; }
+  .imza { margin: 6pt 0 0 auto; width: 70mm; text-align: center; font-weight: bold; font-size: 11pt; }
+  .alt { margin-top: 10pt; font-size: 10.5pt; position: relative; line-height: 1.6; }
+  .alt .e { display: inline-block; width: 38mm; }
+  .alt .aldim { position: absolute; right: 0; bottom: 0; text-align: center; }
+  {% if renkli %}th { background: #dde6f3; } td.saat { background: #eef2f8; } tr.ogle td { background: #f3f3f3; }
+  table.dersler th { background: #dde6f3; }{% endif %}
+  @media print { .arac { display: none; } .yazi { width: auto; min-height: 0; margin: 0; padding: 0; height: 261mm; } }
+</style>
+</head>
+<body>
+{% if arac %}<div class="arac"><button onclick="window.print()">Yazdır ({{ programlar|length }} yazı)</button>
+  <label style="margin-left:12px">Uygulama tarihi: <input id="uyg-tarih" type="text" value="{{ tarih }}" size="10" placeholder="gg.aa.yyyy" style="font-size:14px;padding:3px 6px"></label>
+  <a href="?{% if ad %}ad={{ ad|urlencode }}&amp;{% endif %}{% if tarih %}tarih={{ tarih|urlencode }}&amp;{% endif %}renkli={% if renkli %}0{% else %}1{% endif %}" id="renk-bagi" style="margin-left:8px">{% if renkli %}Renksiz göster{% else %}Renkli göster{% endif %}</a><br>
+  Her öğretmen ayrı A4 sayfaya basılır. {% if renkli %}Renkler için tarayıcı yazdırma ayarında "Arka plan grafikleri" açık olsun.{% else %}Tarayıcı yazdırma ayarında "Arka plan grafikleri" kapalı olsun.{% endif %}</div>{% endif %}
+{% for p in programlar %}
+<section class="yazi">
+  <div class="baslik">{% resmi_baslik %}</div>
+  <div class="sayi"><span><b>Sayı</b> :</span><span><b>Tarih</b> : {{ yazi_tarihi }}</span></div>
+  <div class="konu"><b>Konu</b> : Haftalık Ders Programı</div>
+  <div class="alici">Sayın : {{ p.ad }}</div>
+  <p class="metin">{{ egitim_yili }} Öğretim Yılında <span class="uyg-tarih">{{ tarih|default:"……………" }}</span> tarihinden itibaren uygulanacak programda haftalık ders dağılımınız ve nöbet göreviniz aşağıya çıkartılmıştır.<br>Bilgilerinizi ve gereğini rica eder başarılar dilerim.</p>
+  <div class="imza"><div>{{ mudur|default:"……………………" }}</div><div>Okul Müdürü</div></div>
+
+  <table>
+    <colgroup><col class="s">{% for g in p.gunler %}<col>{% endfor %}</colgroup>
+    <thead><tr><th>Ders Saati</th>{% for g in p.gunler %}<th>{{ g }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for saat, bilgi, hucreler in p.saat_satirlari %}
+      <tr>
+        <td class="saat">{% if bilgi.0 %}{{ bilgi.0 }}. Ders{% if bilgi.1 %}<small>{{ bilgi.1 }} – {{ bilgi.2 }}</small>{% endif %}{% else %}{{ saat }}{% endif %}</td>
+        {% for h in hucreler %}
+          <td{% if renkli and h.durum == "ders" %} style="background:{{ h.renk }}"{% endif %}>{% if h.durum == "ders" %}<b{% if h.uzun %} class="u"{% endif %}>{{ h.gorunen }}</b>{{ h.siniflar|join:", " }}{% endif %}</td>
+        {% endfor %}
+      </tr>
+      {% if p.ogle_sonra and forloop.counter == p.ogle_sonra %}<tr class="ogle"><td colspan="{{ p.gunler|length|add:1 }}">Öğle arası</td></tr>{% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  <table class="dersler">
+    <thead><tr><th>Ders</th><th>Sınıf / Şube (saat)</th><th style="width:16mm">Saat</th></tr></thead>
+    <tbody>
+    {% for d, sn, n in p.ders_listesi %}<tr><td style="text-align:left;width:48mm">{{ d }}</td><td style="text-align:left">{{ sn }}</td><td>{{ n }}</td></tr>{% endfor %}
+    <tr><td colspan="2" style="text-align:right"><b>Toplam</b></td><td><b>{{ p.haftalik_saat }}</b></td></tr>
+    </tbody>
+  </table>
+  <div class="alt">
+    <div><span class="e">Toplam Ders Saati</span>: {{ p.haftalik_saat }}</div>
+    <div><span class="e">Sınıf Öğretmenliği</span>: {{ p.rehberlik|join:", " }}</div>
+    <div><span class="e">Nöbet Yeri ve Günü</span>: {{ p.nobet_metni }}</div>
+    <div class="aldim">Aslını Aldım<br>....../....../..........</div>
+  </div>
+</section>
+{% endfor %}
+{% if arac %}<script>
+  // Uygulama tarihi: yazıdaki tüm tarihleri anında günceller; adres çubuğundaki ?tarih= değerini de eşler.
+  document.getElementById("uyg-tarih").addEventListener("input", function () {
+    var t = this.value.trim() || "……………";
+    document.querySelectorAll(".uyg-tarih").forEach(function (e) { e.textContent = t; });
+    var u = new URL(location.href); u.searchParams.set("tarih", this.value.trim()); history.replaceState(null, "", u);
+    var rb = document.getElementById("renk-bagi"), w = new URL(location.href);   // tarih değişince renk bağlantısı da güncel kalsın
+    w.searchParams.set("renkli", "{% if renkli %}0{% else %}1{% endif %}"); rb.href = w.search;
+    document.title = "Haftalık Ders Programı Tebliği · " + t;
+  });
+</script>{% endif %}
+</body>
+</html>

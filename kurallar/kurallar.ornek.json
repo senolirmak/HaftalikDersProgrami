@@ -1,0 +1,55 @@
+{
+  "_aciklama": "Örnek proje kuralları. KURULUM.sh bunu kurallar.json olarak kopyalar; okulunuza göre düzenleyin. Göreli yollar bu dosyanın dizinine göredir. '_' ile başlayan anahtarlar yorumdur.",
+  "kaynak": "~/fet-results/ders_programi.fet",
+  "bolmeler": {
+    "_aciklama": "Dersin haftalık saatinin parçalara bölünme deseni (ör. 'DERS ADI': [2, 2, 1])."
+  },
+  "genel": {
+    "_aciklama": "Tüm öğretmenler için 'en az 4 gün' ve 'günde en az 3 saat' kaldırıldı; bunlar için eklenen BOŞ yer tutucuları da gereksiz.",
+    "pasiflestir": [
+      "ConstraintTeachersMinDaysPerWeek",
+      "ConstraintTeachersMinHoursDaily"
+    ],
+    "yer_tutucu_sil": "BOŞ",
+    "bos_saat_haftalik": {
+      "en_fazla": 3,
+      "agirlik": 100,
+      "istisnalar": {}
+    },
+    "ogle_arasi": {
+      "sonra": 6,
+      "agirlik": 300
+    }
+  },
+  "ogretmenler": {
+    "_aciklama": "Öğretmene özel kurallar: 'ÖĞRETMEN ADI': {...}"
+  },
+  "nobet": {
+    "min_ders": 3,
+    "max_ders": 4,
+    "en_az_bos": 4,
+    "en_az_bos_saat": {
+      "_aciklama": "Saate özel eşik (en_az_bos yerine): \"7\": 3"
+    },
+    "yasak_gunler": {
+      "_aciklama": "Öğretmenin nöbet tutamayacağı günler: \"AD SOYAD\": [\"Cuma\"]"
+    },
+    "istisnalar": {
+      "_aciklama": "Öğretmene özel nöbet günü ders aralığı, ör. \"AD SOYAD\": [3, 5]"
+    },
+    "namaza_gidene_cuma_yok": true,
+    "dosya": "NobetciListesi.xlsx"
+  },
+  "gunluk_yuk": {
+    "en_fazla": 6,
+    "dengeli": true,
+    "istisnalar": {}
+  },
+  "cuma_namazi": {
+    "gun": "Cuma",
+    "saatler": [
+      6
+    ],
+    "ogretmenler": []
+  }
+}

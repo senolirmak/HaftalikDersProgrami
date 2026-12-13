@@ -1,0 +1,19 @@
+{% load timetablekopru_ek %}{# Bir iyileştirme işi satırı. Bağlam: i (otomatik_isler öğesi), r (çalıştırma). Aktif iş günlüğü açık, geçmiş işler kapalı gelir. #}
+    <div class="r" style="padding:10px 0;align-items:flex-start">
+      <span class="g"><b>{{ i.bilgi.amac_ad }} · {{ i.bilgi.yontem }}</b>{% if i.deneme %} <span class="hap {% if i.deneme == r.secili_deneme %}mavi{% else %}uyari{% endif %}" title="Bu iş hangi denemenin tablosu üzerinde yapıldı">{{ i.deneme }}</span>{% endif %} <span class="hap {% if i.durum == 'hazir' %}{% if i.alindi %}gri{% else %}ok{% endif %}{% elif i.durum == 'suruyor' %}mavi{% elif i.durum == 'degismedi' %}gri{% else %}hata{% endif %}">{% if i.durum == 'hazir' %}{% if i.alindi %}alındı{% else %}hazır{% endif %}{% elif i.durum == 'suruyor' %}sürüyor{% elif i.durum == 'degismedi' %}iyileşme yok{% else %}hata{% endif %}</span>{% if i.kural_degisti %} <span class="hap uyari" title="Bu iş başladıktan sonra kısıt / nöbet ayarları değişti; iş eski kurallarla çalıştı ve doğrulandı.">kurallar sonradan değişti</span>{% endif %}
+        <small>{{ i.bilgi.baslangic|default:"" }}{% if i.ozet %} · {{ i.ozet }}{% endif %}{% if i.durum == 'hata' and i.hata %} · {{ i.hata }}{% endif %}</small>
+        {% if i.asamalar %}
+        <table class="asama-tablo"><thead><tr><th>Adım</th><th>Önce</th><th>Sonra</th><th>Sonuç</th></tr></thead><tbody>
+        {% for a in i.asamalar.asamalar %}<tr><td>{{ forloop.counter }}. {{ a.ad }}</td><td>{{ a.once|get_item:a.kod|default_if_none:"–" }}</td><td><b>{{ a.sonra|get_item:a.kod|default_if_none:"–" }}</b></td>
+          <td><span class="hap {% if a.durum == 'iyilesti' %}ok{% elif a.durum == 'geri_alindi' %}uyari{% else %}gri{% endif %}">{% if a.durum == 'iyilesti' %}iyileşti{% elif a.durum == 'geri_alindi' %}geri alındı{% elif a.durum == 'atlandi' %}atlandı{% else %}değişmedi{% endif %}</span>{% if a.not %} <small>{{ a.not }}</small>{% endif %}</td></tr>{% endfor %}
+        </tbody></table>
+        {% elif i.bilgi.asamalar %}<small class="soluk">Adımlar: {{ i.bilgi.asamalar|join:" → " }}</small>{% endif %}
+        <details{% if i.aktif %} open{% endif %}><summary style="cursor:pointer;font-size:12px" class="soluk">Günlük</summary><pre class="gunluk gunluk-is" tabindex="0" aria-label="İyileştirme günlüğü" style="margin-top:6px">{{ i.log|is_gunluk }}</pre></details></span>
+      {% if i.durum == "suruyor" %}
+      <form method="post" class="satir-ici">{% csrf_token %}<input type="hidden" name="islem" value="otomatik_durdur"><input type="hidden" name="is" value="{{ i.ad }}"><button class="btn kucuk tehlike">Durdur</button></form>
+      {% elif i.durum == "hazir" and not i.alindi and i.deneme and i.deneme != r.secili_deneme %}
+      <span class="aciklama" style="max-width:220px">{{ i.deneme }} için yapıldı; tabloda {{ r.secili_deneme }} var.</span>
+      {% elif i.durum == "hazir" and not i.alindi %}
+      <form method="post" class="satir-ici" onsubmit="return confirm('İyileştirilmiş yerleşim tabloya alınsın mı? (Elle değişiklikler bu sonuçla değişir.){% if i.kural_degisti %}\n\nUYARI: Bu iş başladıktan sonra kısıt / nöbet ayarları değişti. Sonuç eski kurallara göre üretildi; yeni kuralları ihlal edebilir, içe aldıktan sonra Denetim raporunu kontrol edin.{% endif %}')">{% csrf_token %}<input type="hidden" name="islem" value="otomatik_ice_al"><input type="hidden" name="is" value="{{ i.ad }}"><button class="btn ana kucuk ok">Sonucu İçe Al</button></form>
+      {% endif %}
+    </div>

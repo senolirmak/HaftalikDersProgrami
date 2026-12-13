@@ -1,0 +1,52 @@
+{% extends "haftalik_program_kok.html" %}
+{% block program_baslik %}Raporlar{% endblock %}
+{% block program_sayfa_basligi %}Raporlar ve belgeler · {{ calisma.ad }}{% endblock %}
+{% block program_icerik %}
+  {% if not uygulama %}
+  <div class="bilgi-kutu" role="status"><span>Bu çalışma henüz uygulanmadı; raporlar uygulanan (yayına alınan) çalışma için hazırlanır. <a href="{% url 'timetablekopru:cozumler' calisma.pk %}">Çözümler</a> sayfasından onaylı çözümü uygulayın.</span></div>
+  {% elif not cozum %}
+  <div class="bilgi-kutu hata" role="status"><span>Uygulanan çözüm klasörde bulunamadı ({{ uygulama.cozum_kimlik }}). Raporlar açılamaz.</span></div>
+  {% else %}
+
+  <section class="kart tasma" aria-labelledby="r-prog">
+    <div class="kart-bas"><h2 id="r-prog" style="font-size:17px">Ders Programları</h2><span class="soluk" style="font-size:13px">Ekranda görüntüle</span></div>
+    {% for kod, ad in turler %}
+    <div class="r" style="padding:12px 18px;gap:10px">
+      <span class="g"><b>{{ ad }} Programı</b><small>{% if kod == "ogretmen" %}Öğretmenlerin haftalık ders programları{% elif kod == "sinif" %}Şubelerin haftalık ders programları{% else %}Dersliklerin haftalık kullanım programları{% endif %}</small></span>
+      <a class="btn kucuk" href="{% url 'timetableprogram:liste' cozum.kimlik kod %}?rapor={{ calisma.pk }}">{{ ad }} Programlarını Aç</a>
+    </div>
+    {% endfor %}
+    <div class="r" style="padding:12px 18px;gap:10px">
+      <span class="g"><b>Toplu Yazdırma</b><small>Tüm programları tek seferde yazdırmaya hazırlar</small></span>
+      {% for kod, ad in turler %}<a class="btn kucuk" href="{% url 'timetableprogram:toplu' cozum.kimlik kod %}?rapor={{ calisma.pk }}">{{ ad }}</a>{% endfor %}
+    </div>
+    <div class="r" style="padding:12px 18px;gap:10px"><span class="g"><b>Denetim Raporu</b><small>Kural ihlalleri, boşluk ve nöbet denetimi</small></span>
+      <a class="btn kucuk" href="{% url 'timetableprogram:denetim' cozum.kimlik %}?rapor={{ calisma.pk }}">Aç</a></div>
+  </section>
+
+  <section class="kart tasma" aria-labelledby="r-aktar">
+    <div class="kart-bas"><h2 id="r-aktar" style="font-size:17px">Dışa Aktarım ve Dağıtım</h2></div>
+    <div class="r" style="padding:12px 18px;gap:10px"><span class="g"><b>WhatsApp ile Gönder</b><small>Öğretmen ve sınıf programı görselleri, ZIP</small></span>
+      <a class="btn kucuk" href="{% url 'timetablekopru:whatsapp_gonder' calisma.pk %}">Aç</a></div>
+    <div class="r" style="padding:12px 18px;gap:10px"><span class="g"><b>E-Okul'a Aktar</b><small>OOK11002 girişi: önizleme, kontrol listesi ve aktarım işi</small></span>
+      <a class="btn kucuk" href="{% url 'eokul:onizleme' cozum.kimlik %}">Aç</a></div>
+    <div class="r" style="padding:12px 18px;gap:10px"><span class="g"><b>FET'te Aç</b><small>Çözümü bu bilgisayardaki FET masaüstü uygulamasında açar</small></span>
+      <form method="post" action="{% url 'timetableprogram:fet_ac' cozum.kimlik %}" style="margin:0">{% csrf_token %}<input type="hidden" name="geri" value="{{ request.path }}">
+        <button class="btn kucuk" type="submit">Aç</button></form></div>
+    <div class="r" style="padding:12px 18px;gap:10px"><span class="g"><b>FET Dosyası</b><small>Çalışmanın .fet çıktısı</small></span>
+      <a class="btn kucuk" href="{% url 'timetablekopru:fet_indir' calisma.pk %}">İndir</a></div>
+    <div class="r" style="padding:12px 18px;gap:10px"><span class="g"><b>Sunucuya Yayınla</b><small>Programı nöbet listesiyle Okul Yönetim sunucusuna gönderir</small></span>
+      <a class="btn kucuk" href="{% url 'timetableprogram:yayina_al' cozum.kimlik %}">Aç</a></div>
+  </section>
+
+  <section class="kart tasma" aria-labelledby="r-gecmis">
+    <div class="kart-bas"><h2 id="r-gecmis" style="font-size:17px">Yayın Geçmişi</h2></div>
+    {% for y in yayinlar %}
+    <div class="r" style="padding:10px 18px;gap:10px"><span class="g"><b>{{ y.get_islem_display }}</b><small>{{ y.zaman|date:"d.m.Y H:i" }} · uygulama tarihi {{ y.uygulama_tarihi|date:"d.m.Y" }}{% if y.mesaj %} · {{ y.mesaj }}{% endif %}</small></span>
+      <span class="hap {% if y.basarili %}ok{% else %}gri{% endif %}">{% if y.basarili %}Başarılı{% else %}Başarısız{% endif %}</span></div>
+    {% empty %}
+    <div class="r"><span class="g soluk">Bu çözüm için henüz yayın kaydı yok.</span></div>
+    {% endfor %}
+  </section>
+  {% endif %}
+{% endblock %}

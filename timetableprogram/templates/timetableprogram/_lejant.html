@@ -1,0 +1,14 @@
+{# Bağlam: p (Program) #}
+<div class="lejant">
+  {% if p.lejant %}
+    {% for ders, kisa, saat, renk in p.lejant %}
+      <span><span class="kutu" style="background:{{ renk }}"></span>{% if kisa != ders %}<strong>{{ kisa }}</strong>: {% endif %}{{ ders }} ({{ saat }})</span>
+    {% endfor %}
+  {% else %}
+    {% for ders, saat, renk in p.dersler %}
+      <span><span class="kutu" style="background:{{ renk }}"></span>{{ ders }} ({{ saat }})</span>
+    {% endfor %}
+  {% endif %}
+  {% if p.tur == "ogretmen" %}<span><span class="kutu" style="background:#fef3c7"></span>nöbet günü</span>{% endif %}
+  <span><span class="kutu" style="background:#eceff3"></span>kapalı saat</span>
+</div>

@@ -1,0 +1,49 @@
+{% load static %}<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block baslik %}Ana Sayfa{% endblock %} – {{ site_basligi }}</title>
+  <link rel="stylesheet" href="{% static 'timetableprogram/css/okul.css' %}?v={{ css_surumu }}">
+  <link rel="stylesheet" href="{% static 'timetablekopru/ortak.css' %}?v={{ css_surumu }}">
+  {% block ek_bas %}{% endblock %}
+</head>
+<body>
+  <header class="fk-ust">
+    <div class="sol">
+      <a class="fk-marka" href="{% url 'timetablekopru:baslangic' %}" title="Ana menü">{% include "timetablekopru/_logo.html" %}</a>
+      {% if y %}<div class="fk-sayfa"><div class="fk-adim">Çözüm</div><h1>{{ y.cozum.calisma }}</h1></div>{% endif %}
+    </div>
+    <div class="sag">{% include "timetablekopru/_ust_sag.html" %}</div>
+  </header>
+
+  <main class="content">
+    <div class="gm-duzen">
+      {% include "timetableprogram/_yan_menu.html" %}
+      <div class="gm-icerik">
+        <div class="container genis">
+          {% for m in messages %}<div class="msg-box {% if m.tags == 'error' %}msg-error{% elif m.tags == 'success' %}msg-success{% else %}msg-info{% endif %}">{{ m }}</div>{% endfor %}
+          {% block icerik %}{% endblock %}
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="main-footer">
+    <div class="fet-bilgi">
+      <p>
+        Bu ders programları <strong>FET{% if fet.surum %} {{ fet.surum }}{% endif %}</strong> (Free Timetabling Software)
+        ile üretilmiştir. Programlar komut satırı sürümü <code>fet-cl</code> ile oluşturulur; her çözümün
+        <code>…_data_and_timetable.fet</code> dosyası FET'in grafik arayüzünde açılıp incelenebilir ve düzenlenebilir.
+      </p>
+      <p class="kucuk">
+        FET özgür bir yazılımdır; GNU Affero Genel Kamu Lisansı (AGPL) sürüm 3 veya sonrası ile lisanslanmıştır.
+        {{ fet.telif|default:"Copyright (C) Liviu Lalescu, Volker Dirr" }} ·
+        <a href="https://lalescu.ro/liviu/fet/" target="_blank" rel="noopener">lalescu.ro/liviu/fet</a>
+      </p>
+    </div>
+    <p>&copy; Şenol IRMAK, {% now "Y" %} Okul Yönetim Sistemi</p>
+  </footer>
+  {% block betik %}{% endblock %}
+</body>
+</html>

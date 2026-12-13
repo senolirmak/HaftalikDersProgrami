@@ -1,0 +1,44 @@
+{% extends "timetablekopru/calisma_kabuk.html" %}
+{% block baslik %}Ayarlar{% endblock %}
+{% block govde %}
+  {% if uygulama %}<div class="bilgi-kutu"><span><b>Bu çalışma uygulandı ve kilitli.</b> Düzenlemek için <a href="{% url 'timetablekopru:cozumler' calisma.pk %}">Çözümler</a> sayfasından uygulamayı geri alın ya da <a href="{% url 'timetablekopru:baslangic' %}?kopya={{ calisma.pk }}">bu çalışmadan yeni bir çalışma kopyalayın</a>.</span></div>{% endif %}
+  <div>
+    <h1 style="margin:0;font-size:22px;font-weight:700">Ayarlar</h1>
+    <p class="aciklama" style="margin-top:4px">Çalışmaya özgü ayarlar: veri, kısıtlar ve özel ayarlar. Üretimden önce sırayla tamamlayın.</p>
+  </div>
+  <section class="ozet" aria-label="Özet">
+    <div class="kart"><div class="e">Öğretmen</div><div class="s">{{ ogretmen_sayisi }}</div></div>
+    <div class="kart"><div class="e">Şube</div><div class="s">{{ sube_sayisi }}</div></div>
+    <div class="kart"><div class="e">Atanan / toplam ders saati</div><div class="s">{{ atanan }} / {{ toplam }}</div></div>
+    <div class="kart"><div class="e">Son üretim</div>
+      {% if son %}<div class="s k {% if son.durum == 'bitti' %}renk-ok{% elif son.durum == 'suruyor' %}{% else %}renk-uyari{% endif %}">
+        {% if son.durum == 'bitti' %}Başarılı{% else %}{{ son.get_durum_display }}{% endif %} · run_{{ son.no }} · {{ son.baslangic|date:"d.m H:i" }}</div>
+      {% else %}<div class="s k soluk">Henüz üretim yok</div>{% endif %}</div>
+  </section>
+
+  <nav class="moduller" aria-label="Ayarlar">
+    {% for m in moduller %}
+    <a class="modul{% if not m.url %} pasif{% endif %}" href="{{ m.url|default:'#' }}"{% if not m.url %} aria-disabled="true"{% endif %}>
+      <div class="ust"><span class="hap {{ m.sinif }}">{{ m.durum }}</span></div>
+      <div class="ad">{{ m.ad }}</div>
+      <div class="ac">{{ m.aciklama }}</div>
+    </a>
+    {% endfor %}
+  </nav>
+
+  <details class="kart ic" style="padding:14px 20px">
+    <summary style="cursor:pointer;font-weight:600">Çalışma Ayarları</summary>
+    <form method="post" action="{% url 'timetablekopru:calisma_durum' calisma.pk %}" class="izgara3" style="margin-top:12px;align-items:end">
+      {% csrf_token %}
+      <label class="alan">Program adı<input name="ad" value="{{ calisma.ad }}"></label>
+      <label class="alan">Durum<select name="durum">{% for k, ad in calisma.DURUMLAR %}<option value="{{ k }}"{% if calisma.durum == k %} selected{% endif %}>{{ ad }}</option>{% endfor %}</select></label>
+      <label class="alan">Kısa not<input name="not_metni" value="{{ calisma.not_metni }}"></label>
+      <div><button class="btn ok" type="submit">Kaydet</button></div>
+    </form>
+    <p class="aciklama" style="margin-top:10px">{{ calisma.gunler|length }} gün × {{ calisma.saatler|length }} saat · {{ calisma.egitim_yili }} {{ calisma.donem }}{% if calisma.kaynak_fet %} · kaynak: <code>{{ calisma.kaynak_fet }}</code>{% endif %}{% if calisma.kaynak_calisma %} · {{ calisma.kaynak_calisma.ad }} çalışmasından{% endif %}</p>
+    <form method="post" action="{% url 'timetablekopru:calisma_durum' calisma.pk %}" class="satir" style="margin-top:6px" onsubmit="return confirm('Çalışma ve tüm üretim kayıtları silinsin mi?')">
+      {% csrf_token %}<label class="alan" style="flex:0 1 320px">Silmek için adını yazın<input name="sil" autocomplete="off"></label>
+      <button class="btn kucuk tehlike" type="submit" style="align-self:flex-end">Çalışmayı Sil</button>
+    </form>
+  </details>
+{% endblock %}

@@ -1,0 +1,9 @@
+# fet-cl (FET komut satırı sürümü) için sabit sürümlü, ağsız çalışan kapsayıcı imajı.
+# Derleme (internet gerekir; okul sunucusunda imaj USB'den yüklenir, bkz. container/BENIOKU.md):
+#   podman build -t localhost/fetokul-fetcl:7.0.8 -f container/Containerfile.fetcl container/
+FROM docker.io/library/debian:trixie-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fet \
+ && rm -rf /var/lib/apt/lists/*
+ENV QT_QPA_PLATFORM=offscreen LANG=C.UTF-8
+ENTRYPOINT ["fet-cl"]

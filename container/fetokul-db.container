@@ -1,0 +1,19 @@
+# PostgreSQL (podman Quadlet, kullanıcı birimi). Kurulum: container/BENIOKU.md
+#   cp container/fetokul-db.container ~/.config/containers/systemd/ && systemctl --user daemon-reload && systemctl --user start fetokul-db
+[Unit]
+Description=fetokul PostgreSQL
+
+[Container]
+Image=docker.io/library/postgres:18-alpine
+ContainerName=fetokul-db
+EnvironmentFile=%h/.config/fetokul/db.env
+Volume=fetokul-db-veri:/var/lib/postgresql
+PublishPort=127.0.0.1:5433:5432
+HealthCmd=pg_isready -U fetokul -d fetokul
+HealthInterval=10s
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

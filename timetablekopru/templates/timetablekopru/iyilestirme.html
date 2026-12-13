@@ -1,0 +1,241 @@
+{% extends "timetablekopru/base.html" %}
+{% load timetablekopru_ek %}
+{% block baslik %}İyileştirmeler{% endblock %}
+{% block adim %}run_{{ r.no }} / {{ r.secili_deneme }}{% endblock %}
+{% block sayfa_basligi %}İyileştirmeler{% endblock %}
+{% block ust_dugmeler %}
+{% if r.rol == "asil" %}<form method="post" class="satir-ici" onsubmit="return confirm('Kilitli {{ kilitli_sayisi }} ders sabit kalarak çatal oluşturulsun mu?')">
+  {% csrf_token %}<input type="hidden" name="islem" value="yeniden_uret"><input type="hidden" name="sure" value="{{ r.parametreler.sure|default:600 }}">
+  <button class="btn" type="submit"{% if baska_calisan %} disabled title="Bir üretim sürüyor"{% endif %}>Çatal Oluştur: Kilitle ve Yeniden Üret{% if kilitli_sayisi %} ({{ kilitli_sayisi }}){% endif %}</button></form>{% endif %}
+{% if r.rol == "catal" %}<form method="post" class="satir-ici" onsubmit="return confirm('Bu çatal (run_{{ r.no }}) asıl üretimin yerine geçsin mi? Mevcut asıl üretim ve diğer çatallar arşive (eski) alınır.')">
+  {% csrf_token %}<input type="hidden" name="islem" value="asil_yap">
+  <button class="btn" type="submit" style="border-color:var(--mavi);color:var(--mavi)!important">Asıl Üretimin Yerine Geçir</button></form>{% endif %}
+{% if r.kabul_cozum %}<form method="post" class="satir-ici" onsubmit="return confirm('Tablo, onaylı çözümün (iyileştirmeleriyle) hâline geri yüklensin mi? Şu anki değişiklikler ve kilitler silinir.')">
+  {% csrf_token %}<input type="hidden" name="islem" value="kabul_geri_yukle">
+  <button class="btn ok" type="submit" title="Tabloyu onaylanan çözümün hâline döndürür">Onaylı Çözümü Geri Yükle</button></form>{% endif %}
+<form method="post" class="satir-ici" onsubmit="return confirm('Program onaylanıp proje çözümlerine eklensin mi? (Okul Yönetim\'e gönderim ayrıca Yayın ekranından yapılır.)')">
+  {% csrf_token %}<input type="hidden" name="islem" value="onayla">
+  <button class="btn ana ok" type="submit"{% if ozet.zorunlu %} disabled title="{{ ozet.zorunlu }} zorunlu ihlal var"{% endif %}>Onayla ve Yayınla</button></form>
+{% endblock %}
+{% block icerik %}
+{% include "timetablekopru/_kalite_seridi.html" %}
+<div class="fk-kabuk">
+{% include "timetablekopru/_iyilestirme_menu.html" %}
+<div class="arac-orta" data-suruyor="{% if otomatik_suruyor %}1{% else %}0{% endif %}">
+  <section class="kart ic arac" data-arac="onerilen" aria-labelledby="onerilen">
+    <div class="satir" style="justify-content:space-between;align-items:center">
+      <div class="g"><h2 id="onerilen">Önerilen Akış</h2>
+        <span class="aciklama">Pencere tavanı (öğretmen başına en çok 2) için önce FET ile geniş arama + takas, ardından haftalık pencere takası. Gerçek veride toplam pencere 129 → 123, 2'yi aşan fazla 52 → 39 oldu; sonuç FET'e kilitli doğrulatılır. Süre yaklaşık 15–30 dakikadır. Üretim ayarları (haftalık 6 / günlük 2) değişmez. Adım adım seçim ve LNS arama genişliği gibi ayrıntılar "Gelişmiş" aracındadır; denemede arama genişliği sonucu belirgin değiştirmedi, varsayılan yeterlidir.</span></div>
+      <form method="post">{% csrf_token %}<input type="hidden" name="islem" value="otomatik_baslat"><input type="hidden" name="onerilen" value="1">
+        <div class="satir" style="align-items:flex-end;gap:12px"><label class="alan" style="flex:1 1 170px">Yöntem<select name="yontem"><option value="lns">FET ile LNS</option><option value="cpsat"{% if asama_ayar.yontem == "cpsat" %} selected{% endif %}>CP-SAT (tavan adımı)</option></select></label><label class="alan" style="flex:0 1 110px" title="CP-SAT yönteminde her komşulukta serbest bırakılan sınıf sayısı aralığı (en az,en çok). Büyük komşuluk daha iyi sonuç, daha uzun süre demektir. Varsayılan 8,16.">CP-SAT sınıf<input type="text" name="sinif_araligi" value="{{ asama_ayar.sinif_araligi|default:'8,16' }}" pattern="\d{1,2},\d{1,2}" placeholder="8,16"></label><label class="alan" style="flex:0 1 100px" title="LNS: her alt problem için FET süre sınırı (sn, en az 3). Bir tur yaklaşık bu süre kadar sürer; kısa süre daha az alt problemi çözer, uzun süre turu uzatır. Varsayılan 60.">Alt süre (sn)<input type="number" name="alt_sure" value="{{ asama_ayar.alt_sure|default:60 }}" min="3" max="600" step="1"></label><label class="alan" style="flex:0 1 90px" title="LNS tur sayısı (tavan adımı). Çok başlangıç açıksa keşif turları bundan sayılır.">LNS tur<input type="number" name="tur" value="{{ asama_ayar.tur|default:20 }}" min="1" max="500"></label><label class="alan" style="flex:0 1 110px" title="Öğretmen başına izin verilen haftalık pencere (tavan adımı). Yüksek tavan az pencereli öğretmenleri cezasız bırakır, emeği tavanı aşanlara yöneltir.">Pencere tavanı<select name="tavan">{% for n in tavan_secenekleri %}<option value="{{ n }}"{% if n == tavan_secili %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label><label class="alan" style="flex:0 1 100px" title="LNS: 1'den büyükse aynı başlangıçtan bu kadar bağımsız kısa keşif (farklı tohum) yapılır, en iyisinden kalan turlarla devam edilir. 1 = kapalı. Keşif turları LNS tur sayısından sayılır.">Çok başlangıç<input type="number" name="cok_baslangic" value="{{ asama_ayar.cok_baslangic|default:1 }}" min="1" max="8"></label><label class="alan" style="flex:0 1 100px" title="Çok başlangıçta her keşfin tur sayısı">Keşif tur<input type="number" name="kesif_tur" value="{{ asama_ayar.kesif_tur|default:2 }}" min="1" max="10"></label>
+        <button class="btn ana ok" type="submit"{% if otomatik_suruyor or baska_calisan %} disabled{% endif %}>Önerilen Akışı Başlat</button></div></form>
+    </div>
+  </section>
+
+  <section class="kart ic arac" data-arac="gelismis" aria-labelledby="asm" hidden>
+    <div class="satir" style="justify-content:space-between;align-items:baseline">
+      <h2 id="asm">Aşamalı İyileştirme</h2>
+      <span class="aciklama">Adımlar bu sırayla çalışır; her adım önceki adımların kazanımını korur. Önce günler arası yapı, sonra gün içi düzen.</span>
+    </div>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="islem" value="otomatik_baslat"><input type="hidden" name="amac" value="asamali">
+      <ol class="asama-liste">
+      {% for a in asama %}
+        <li class="asama">
+          <label class="onay"><input type="checkbox" name="asama" value="{{ a.kod }}"{% if a.kod == "ogle_once" and not ogle_var %} disabled{% elif asama_ayar and a.kod in asama_ayar.kodlar or not asama_ayar and a.varsayilan %} checked{% endif %}><span class="gizli">{{ a.ad }} adımını çalıştır</span></label>
+          <span class="asama-no" aria-hidden="true">{{ a.no }}</span>
+          <span class="g"><b>{{ a.ad }}</b><small>{{ a.aciklama }}{% if a.kod == "ogle_once" and not ogle_var %} <span class="renk-uyari">Kısıtlar'da "Öğle arası penceresi" tanımlı ve açık olmalı.</span>{% endif %}</small>
+            {% if a.ogretmenler %}<details><summary style="cursor:pointer;font-size:12px" class="soluk">{{ a.ogretmen_sayisi }} Öğretmen</summary>
+              <small>{% for t, n in a.ogretmenler %}{{ t }} ({{ n }}){% if not forloop.last %}, {% endif %}{% endfor %}{% if a.ogretmen_sayisi > a.ogretmenler|length %} …{% endif %}</small></details>{% endif %}</span>
+          <span class="asama-deger{% if a.deger == 0 %} renk-ok{% endif %}" title="Güncel tablo">{% if a.deger is None %}–{% else %}{{ a.deger }}{% endif %}</span>
+        </li>
+      {% endfor %}
+      </ol>
+      <div class="satir" style="align-items:flex-end">
+        <label class="alan" style="flex:0 1 150px" title="Her adımda yapılacak takas / zincir denemesi">Adım başına deneme<input type="number" name="adim" value="{{ asama_ayar.adim|default:1000000 }}" min="10000" max="10000000" step="10000"></label>
+        <label class="alan" style="flex:1 1 200px">Yöntem<select name="yontem"><option value="takas">Takas + zincir (birkaç dakika)</option><option value="lns"{% if asama_ayar.yontem == "lns" %} selected{% endif %}>Her adımda önce FET ile geniş arama (LNS)</option><option value="cpsat"{% if asama_ayar.yontem == "cpsat" %} selected{% endif %}>Tavan adımında CP-SAT ile eniyileme (önerilen)</option></select></label>
+        <label class="alan" style="flex:1 1 180px" title="LNS'te her denemede serbest bırakılan sınıf sayısı. Hepsi FET'in tüm kurallarıyla yerleştirilir; kurallar bozulmaz.">LNS arama
+          <select name="agresiflik">{% for k, ad in agresiflikler %}<option value="{{ k }}"{% if k == asama_ayar.agresiflik|default:'dengeli' %} selected{% endif %}>{{ ad }}</option>{% endfor %}</select></label>
+<label class="alan" style="flex:0 1 110px" title="Öğretmen başına izin verilen haftalık pencere (tavan adımı). Yüksek tavan az pencereli öğretmenleri cezasız bırakır, emeği tavanı aşanlara yöneltir.">Pencere tavanı<select name="tavan">{% for n in tavan_secenekleri %}<option value="{{ n }}"{% if n == tavan_secili %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+        <label class="alan" style="flex:0 1 110px" title="CP-SAT yönteminde her komşulukta serbest bırakılan sınıf sayısı aralığı (en az,en çok). Büyük komşuluk daha iyi sonuç, daha uzun süre demektir. Varsayılan 8,16.">CP-SAT sınıf<input type="text" name="sinif_araligi" value="{{ asama_ayar.sinif_araligi|default:'8,16' }}" pattern="\d{1,2},\d{1,2}" placeholder="8,16"></label>
+        <label class="alan" style="flex:0 1 100px" title="LNS: her alt problem için FET süre sınırı (sn, en az 3). Bir tur yaklaşık bu süre kadar sürer; kısa süre daha az alt problemi çözer, uzun süre turu uzatır. Varsayılan 60.">Alt süre (sn)<input type="number" name="alt_sure" value="{{ asama_ayar.alt_sure|default:60 }}" min="3" max="600" step="1"></label>
+        <label class="alan" style="flex:0 1 90px" title="LNS tur sayısı (adım başına)">LNS tur<input type="number" name="tur" value="{{ asama_ayar.tur|default:20 }}" min="1" max="500"></label>
+        <label class="alan" style="flex:0 1 100px" title="LNS: 1'den büyükse aynı başlangıçtan bu kadar bağımsız kısa keşif (farklı tohum) yapılır, en iyisinden kalan turlarla devam edilir. 1 = kapalı. Keşif turları LNS tur sayısından sayılır.">Çok başlangıç<input type="number" name="cok_baslangic" value="{{ asama_ayar.cok_baslangic|default:1 }}" min="1" max="8"></label>
+        <label class="alan" style="flex:0 1 100px" title="Çok başlangıçta her keşfin tur sayısı">Keşif tur<input type="number" name="kesif_tur" value="{{ asama_ayar.kesif_tur|default:2 }}" min="1" max="10"></label>
+        <label class="alan" style="flex:0 1 90px" title="LNS: tur başına paralel FET">Paralel<input type="number" name="paralel" value="{{ asama_ayar.paralel|default:8 }}" min="1" max="16"></label>
+        <button class="btn ana ok" type="submit"{% if otomatik_suruyor or baska_calisan %} disabled{% endif %}>Aşamalı İyileştirmeyi Başlat</button>
+      </div>
+      {% if otomatik_suruyor %}<p class="aciklama renk-uyari">Bu çalıştırmada bir iyileştirme işi sürüyor; bitince ya da durdurulunca yeni iş başlatılabilir.</p>
+      {% elif baska_calisan %}<p class="aciklama renk-uyari">Başlatılamaz: {% if baska_calisan.pk == r.pk %}bu çalıştırmanın (run_{{ r.no }}) diğer denemeleri hâlâ üretiliyor{% else %}{{ baska_calisan.calisma.ad }} · run_{{ baska_calisan.no }} üretimi sürüyor{% endif %}. Üretim bitince ya da Üretim ekranından durdurulunca etkinleşir.
+        <a href="{% url 'timetablekopru:uretim' baska_calisan.calisma_id %}?run={{ baska_calisan.pk }}">Üretim ekranı →</a></p>{% endif %}
+      <p class="aciklama">Değerler güncel tablonun toplamlarıdır: tek saatlik gün sayısı; nöbet günü dışındaki günlerde (en yoğun − en hafif gün) farklarının toplamı; öğle arasından hemen önceki saatin boş kaldığı gün sayısı; haftalık pencere saati. Zorunlu kurallar, nöbet ve kapalı saatler korunur; sonuç FET'e kilitli doğrulatılır ve aşağıdaki listeden "Sonucu içe al" ile tabloya gelir.</p>
+    </form>
+  </section>
+
+  <section class="kart ic arac" data-arac="odak" aria-labelledby="odak" hidden>
+    <div class="satir" style="justify-content:space-between;align-items:baseline">
+      <h2 id="odak">Öğretmen Odaklı Pencere Azaltma</h2>
+      <span class="aciklama">Seçilen öğretmenlerin pencerelerini azaltır. Odak öğretmenlerin toplam penceresini azaltan ve genel puanı kötüleştirmeyen çözüm otomatik kabul edilir (bir odak öğretmenin penceresi artsa bile toplamda kazanç varsa); reddedilen turların günlüğünde en az zararlı sonucun ayrıntısı yazılır; o öğretmen aramadan çıkar, diğerleri için tur sayısı kadar sürer. Nöbet günü pencereleri işleme katılmaz.</span>
+    </div>
+    {% if odak_adaylari %}
+    <form method="post" class="satir" style="align-items:flex-end;gap:10px">
+      {% csrf_token %}<input type="hidden" name="islem" value="otomatik_baslat"><input type="hidden" name="amac" value="pencere">
+      <label class="alan" style="flex:2 1 280px">Öğretmen(ler) <small class="soluk">(birden çok için Ctrl/⌘ ile seçin)</small>
+        <select name="odak" multiple size="6" required>{% for t, n in odak_adaylari %}<option value="{{ t }}"{% if t in odak_son.bilgi.odak %} selected{% endif %}>{{ t }} — {{ n }} pencere</option>{% endfor %}</select></label>
+      <label class="alan" style="flex:0 1 90px" title="LNS tur sayısı">Tur<input type="number" name="tur" value="{{ odak_son.bilgi.tur|default:12 }}" min="1" max="500"></label>
+      <label class="alan" style="flex:0 1 90px" title="Tur başına paralel FET">Paralel<input type="number" name="paralel" value="{% firstof odak_son.bilgi.paralel asama_ayar.paralel 8 %}" min="1" max="16"></label>
+      <label class="alan" style="flex:1 1 180px">Arama
+        <select name="agresiflik">{% for k, ad in agresiflikler %}<option value="{{ k }}"{% if k == odak_son.bilgi.agresiflik|default:'agresif' %} selected{% endif %}>{{ ad }}</option>{% endfor %}</select></label>
+      <label class="alan" style="flex:0 1 100px" title="Her alt problem için FET süre sınırı (sn, en az 3). Büyük komşulukta (4+ sınıf) bu süre sınıf sayısıyla orantılı uzar; İnce (2–3 sınıf) aramada olduğu gibi kullanılır. Varsayılan 60.">Alt süre (sn)<input type="number" name="alt_sure" value="{{ odak_son.bilgi.alt_sure|default:60 }}" min="3" max="600"></label>
+      <button class="btn ana ok" type="submit"{% if otomatik_suruyor or baska_calisan %} disabled{% endif %}>Odaklı İyileştirmeyi Başlat</button>
+    </form>
+    {% else %}<p class="aciklama">Penceresi olan öğretmen yok.</p>{% endif %}
+    {% if odak_is %}
+    <div class="bilgi-kutu ok" role="status">
+      <span><b>Sonuç hazır:</b> {{ odak_is.bilgi.odak|join:", " }}{% if odak_is.ozet %} · {{ odak_is.ozet }}{% endif %}.
+        Tabloya alınmadan program değişmez; içe alınmadan önce mevcut tablo yedeklenir.</span>
+      <form method="post" class="satir-ici" onsubmit="return confirm('Öğretmen boşlukları iyileştirmesi tabloya alınsın mı? (Mevcut tablo önce yedeklenir.)')">{% csrf_token %}
+        <input type="hidden" name="islem" value="otomatik_ice_al"><input type="hidden" name="is" value="{{ odak_is.ad }}">
+        <button class="btn ana kucuk ok" type="submit">Öğretmen Boşlukları İyileştirmesini İçe Al</button></form>
+    </div>
+    {% elif odak_son and odak_son.durum == "suruyor" %}<p class="aciklama renk-uyari">Odaklı iyileştirme sürüyor; bitince sonucu burada içe alabilirsiniz.</p>
+    {% elif odak_son and odak_son.durum == "degismedi" %}<p class="aciklama">Son odaklı iş: pencere azaltılamadı (değişiklik yok).</p>
+    {% elif odak_son and odak_son.durum == "hata" %}<p class="aciklama renk-uyari">Son odaklı iş hata verdi: {{ odak_son.hata|default:"günlüğe bakın" }}.</p>{% endif %}
+  </section>
+
+  <section class="kart ic arac" data-arac="isler" aria-labelledby="isler" hidden>
+    <div class="satir" style="justify-content:space-between;align-items:baseline">
+      <h2 id="isler">İyileştirme İşleri</h2>
+      <span class="aciklama">Biten işin sonucu "Sonucu içe al" ile tabloya gelir.</span>
+    </div>
+    {% for i in otomatik %}{% if i.aktif %}{% include "timetablekopru/_iyilestirme_is.html" %}{% endif %}{% endfor %}
+    {% if otomatik|aktif_say == 0 and otomatik %}<p class="aciklama">Sürmekte ya da içe alınmayı bekleyen iş yok.</p>{% endif %}
+    {% if otomatik|gecmis_say %}
+    <details class="gecmis-isler" style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">Geçmiş İşler ({{ otomatik|gecmis_say }})</summary>
+      <p class="aciklama" style="margin:6px 0 0">Tabloya alınmış, iyileşme sağlamamış ya da hata veren işler.</p>
+      {% for i in otomatik %}{% if not i.aktif %}{% include "timetablekopru/_iyilestirme_is.html" %}{% endif %}{% endfor %}
+    </details>
+    {% endif %}
+    {% if not otomatik %}<p class="aciklama">Bu çalıştırmada henüz iyileştirme işi yok.</p>{% endif %}
+  </section>
+  {% if yedekler %}
+  <section class="kart ic arac" data-arac="yedek" aria-labelledby="yedek" hidden>
+    <div class="satir" style="justify-content:space-between;align-items:baseline">
+      <h2 id="yedek">Yedekler ({{ yedekler|length }})</h2>
+      <span class="aciklama">İçe alma ya da geri yükleme öncesi tablonun otomatik kopyaları.</span>
+    </div>
+    {% for y in yedekler %}
+    <div class="r" style="padding:8px 0;gap:12px">
+      <span class="g"><b>{{ y.deneme }}</b> · {{ y.degisen }} değişmiş ders{% if y.kilitli %} · {{ y.kilitli }} kilitli{% endif %}<small>{{ y.zaman }} · {{ y.neden }}</small></span>
+      <form method="post" class="satir-ici" onsubmit="return confirm('Tablo bu yedeğin hâline dönsün mü? (Şu anki hâl de yedeklenir.)')">{% csrf_token %}
+        <input type="hidden" name="islem" value="yedekten_yukle"><input type="hidden" name="yedek" value="{{ y.ad }}"><button class="btn kucuk ok">Geri Yükle</button></form>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="kart ic arac" data-arac="gelismis" aria-labelledby="diger" hidden>
+    <div class="satir" style="justify-content:space-between;align-items:baseline">
+      <h2 id="diger">Diğer İyileştirme Amaçları</h2>
+      <span class="aciklama">Ağırlıklı tek amaçlı arama; aşamalı iyileştirmenin kapsamadığı 7-8 saatlik günler ve öğle arası sonrası pencere için.</span>
+    </div>
+    <p class="aciklama">Güncel tablodan (elle değişiklikler dahil) başlar; zorunlu kurallar korunur, sonuç FET'e kilitli doğrulatılır. Genellikle aşamalı iyileştirme yeterlidir.</p>
+    <form method="post" class="satir" style="align-items:flex-end;margin-top:8px">
+      {% csrf_token %}<input type="hidden" name="islem" value="otomatik_baslat">
+      <label class="alan" style="flex:2 1 240px">Amaç<select name="amac">{% for a in amaclar %}<option value="{{ a.kod }}"{% if a.kapali %} disabled{% endif %}{% if a.kod == "tumu" %} selected{% endif %} title="{{ a.aciklama }}">{{ a.ad }}{% if a.kapali %} (öğle arası kısıtı gerekli){% endif %}</option>{% endfor %}</select></label>
+      <label class="alan" style="flex:1 1 200px">Yöntem<select name="yontem"><option value="takas">Hızlı takas (birkaç dakika)</option><option value="lns">FET ile geniş arama (LNS + takas)</option></select></label>
+      <label class="alan" style="flex:0 1 120px">Takas adımı<input type="number" name="adim" value="2000000" min="10000" max="10000000" step="10000"></label>
+      <label class="alan" style="flex:1 1 180px" title="LNS'te her denemede serbest bırakılan sınıf sayısı. Hepsi FET'in tüm kurallarıyla yerleştirilir; kurallar bozulmaz.">LNS arama
+          <select name="agresiflik">{% for k, ad in agresiflikler %}<option value="{{ k }}"{% if k == 'dengeli' %} selected{% endif %}>{{ ad }}</option>{% endfor %}</select></label>
+        <label class="alan" style="flex:0 1 90px" title="LNS tur sayısı">LNS tur<input type="number" name="tur" value="20" min="1" max="500"></label>
+      <label class="alan" style="flex:0 1 90px" title="LNS: tur başına paralel FET">Paralel<input type="number" name="paralel" value="8" min="1" max="16"></label>
+      <button class="btn ana ok" type="submit"{% if otomatik_suruyor or baska_calisan %} disabled{% endif %}>Başlat</button>
+      <details style="flex:1 1 100%"><summary style="cursor:pointer;font-size:13px">Ağırlıkları Elle Ver</summary>
+        <div class="satir" style="margin-top:8px;align-items:flex-end">
+          <label class="onay" style="font-size:13px"><input type="checkbox" name="ozel_agirlik" value="1"> Elle ağırlık kullan</label>
+          <label class="alan" style="flex:0 1 110px">Pencere<input type="number" name="w_pencere" min="0" max="5000"></label>
+          <label class="alan" style="flex:0 1 110px">Denge<input type="number" name="w_denge" min="0" max="5000"></label>
+          <label class="alan" style="flex:0 1 110px">7-8 saatlik gün<input type="number" name="w_uzun" min="0" max="5000"></label>
+          <label class="alan" style="flex:0 1 110px">Öğle penceresi<input type="number" name="w_ogle" min="0" max="5000"></label>
+        </div>
+        <p class="aciklama">Boş bırakılanlar amacın varsayılanını kullanır; değerler ihlal başına cezadır.</p>
+      </details>
+    </form>
+  </section>
+</div>
+<main class="fk-ana arac-sag">
+
+
+  <div class="satir tablo-oneri" style="gap:20px;align-items:flex-start">
+    <section class="kart tasma" style="flex:999 1 520px;min-width:0" aria-labelledby="on">
+      <div class="kart-bas"><h2 id="on">Öneriler</h2>
+        <form method="post" class="satir-ici">{% csrf_token %}<input type="hidden" name="islem" value="oneriler"><button class="btn kucuk">Önerileri Yenile</button></form></div>
+      {% for o in oneriler|slice:":8" %}{% include "timetablekopru/_oneri_satir.html" %}
+      {% empty %}
+      <div class="r"><span class="g soluk">Öneri yok: boşluk kapatan güvenli yer değişikliği, "en az ders" ihlali ya da aynı güne düşen blok bulunamadı.</span></div>
+      {% endfor %}
+      {% if oneriler|length > 8 %}
+      <details{% if secili_oneri in oneriler|slice:"8:" %} open{% endif %}>
+        <summary class="r" style="cursor:pointer;font-size:13px;padding:10px 18px">{{ oneriler|length|add:"-8" }} Öneri Daha</summary>
+        {% for o in oneriler|slice:"8:" %}{% include "timetablekopru/_oneri_satir.html" %}{% endfor %}
+      </details>
+      {% endif %}
+      <div class="r" style="border-bottom:0"><span class="g"><b>Elle düzenleme</b><small>Dersleri sürükleyip bırakmak ve kilitlemek için <a href="{% url 'timetablekopru:program' calisma.pk r.pk %}">Haftalık program</a> sayfasını açın.</small></span></div>
+      {% if elle %}
+      <details style="padding:0 18px 14px"><summary style="cursor:pointer;font-size:13px">Son Elle Değişiklikler ({{ degisen }} ders taşındı)</summary>
+        <ul style="margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--koyu-ikincil)">{% for o in elle %}<li>{{ o.aciklama }}</li>{% endfor %}</ul></details>
+      {% endif %}
+    </section>
+
+  </div>
+
+
+</main>
+</div>
+{% endblock %}
+{% block betik %}
+<style>
+.arac[hidden]{display:none}
+</style>
+<script>
+(() => {
+  const dugmeler = [...document.querySelectorAll(".arac-menu [data-git]")], paneller = [...document.querySelectorAll(".arac[data-arac]")];
+  const ac = (ad, kaydet = true) => {
+    if (ad === "asamali" || ad === "diger") ad = "gelismis";   // eski adresler
+    if (!paneller.some(p => p.dataset.arac === ad)) ad = "onerilen";
+    paneller.forEach(p => { p.hidden = p.dataset.arac !== ad; });
+    dugmeler.forEach(b => { const a = b.dataset.git === ad; b.classList.toggle("aktif", a); b.setAttribute("aria-current", a ? "true" : "false"); });
+    if (kaydet) { try { localStorage.setItem("iyilestirmeArac", ad); } catch (e) {} history.replaceState(null, "", "#" + ad); }
+  };
+  dugmeler.forEach(b => b.addEventListener("click", () => ac(b.dataset.git)));
+  // sayfa yenilenince (iş sürerken ya da form gönderince) son açık araç korunur
+  let baslangic = location.hash.slice(1);
+  if (!baslangic) { try { baslangic = localStorage.getItem("iyilestirmeArac") || ""; } catch (e) {} }
+  ac(baslangic || "onerilen", false);
+  // iş günlükleri: akış izlenirken en yeni satır görünsün (sayfa yenilenince başa dönmesin)
+  const sona = () => document.querySelectorAll(".arac:not([hidden]) pre.gunluk-is").forEach(l => { l.scrollTop = l.scrollHeight; });
+  sona(); dugmeler.forEach(b => b.addEventListener("click", sona));
+})();
+</script>
+<script>
+{% if otomatik_suruyor %}// iyileştirme işi sürüyor: işler paneli ve günlük arka planda tazelenir (sayfa yenilenmez, kaydırma korunur);
+// iş bitince durum düğmeleri ve tablo için sayfa bir kez yenilenir
+setInterval(async () => {
+  if (document.querySelector("dialog[open]")) return;
+  try {
+    const h = await (await fetch(location.pathname + location.search, {headers: {"x-requested-with": "fetch"}})).text();
+    const d = new DOMParser().parseFromString(h, "text/html");
+    if (!d.querySelector(".arac-orta[data-suruyor='1']")) { location.reload(); return; }
+    const yeni = d.querySelector('.arac[data-arac="isler"]'), eski = document.querySelector('.arac[data-arac="isler"]');
+    if (!yeni || !eski) return;
+    const konum = [...eski.querySelectorAll("pre.gunluk-is")].map(l => ({alt: l.scrollHeight - l.scrollTop - l.clientHeight < 24, ust: l.scrollTop}));
+    const acik = [...eski.querySelectorAll("details")].map(x => x.open);
+    eski.innerHTML = yeni.innerHTML;
+    eski.querySelectorAll("details").forEach((x, i) => { if (i in acik) x.open = acik[i]; });
+    eski.querySelectorAll("pre.gunluk-is").forEach((l, i) => { const k = konum[i]; l.scrollTop = !k || k.alt ? l.scrollHeight : k.ust; });
+    const rozet = d.querySelector('[data-git="isler"]'), rz = document.querySelector('[data-git="isler"]');
+    if (rozet && rz) rz.innerHTML = rozet.innerHTML;
+  } catch (e) {}
+}, 5000);
+{% endif %}</script>
+{% endblock %}

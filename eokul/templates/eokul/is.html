@@ -1,0 +1,88 @@
+{% extends "timetableprogram/base_sade.html" %}
+{% block sade_geri %}<a href="{% if y %}{% url 'eokul:onizleme' y.cozum.kimlik %}{% else %}{% url 'eokul:isler' %}{% endif %}" class="btn kucuk gri">← GERİ</a>{% endblock %}
+{% block baslik %}E-Okul Girişi {{ is.kimlik }}{% endblock %}
+{% block ek_bas %}
+<style>
+  .bekleme { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;
+             background:#fef3c7; border:2px solid #f59e0b; border-radius:8px; padding:1rem 1.25rem; margin-bottom:1.25rem; }
+  .bekleme .mesaj { font-size:1.05rem; font-weight:600; color:#92400e; }
+  .bekleme .btn { font-size:1.05rem; padding:12px 28px; }
+  pre.kayit { background:#1d2330; color:#e5e7eb; border-radius:6px; padding:1rem; font-size:.8rem; line-height:1.45;
+              max-height:520px; overflow:auto; white-space:pre-wrap; margin:0; }
+  .sonuc-tablo td, .sonuc-tablo th { padding:6px 10px; }
+</style>
+{% endblock %}
+{% block icerik %}
+<div class="flex-between page-title-mb">
+  <h2 class="page-title">E-Okul Girişi <small>{{ is.bilgi.baslangic|default:is.kimlik }}</small></h2>
+  <span id="durum-rozeti">{% include "eokul/_durum.html" with d=is.durum %}</span>
+</div>
+
+<div class="hp-kart">
+  <div class="hp-bilgi">
+    <span class="hp-tur">Çözüm: {{ is.bilgi.cozum }}</span>
+    <span class="hp-meta-chip hp-chip-ders">Şubeler: {% if is.bilgi.subeler == "hepsi" %}tümü{% else %}{{ is.bilgi.subeler|join:", " }}{% endif %}</span>
+    <button class="btn btn-sm btn-dark ml-auto tehlike" id="durdur" hidden>Durdur</button>
+  </div>
+  <p class="help-text" style="margin:0">Chromium penceresi bu bilgisayarda açılır. Sayfayı kapatsanız da giriş sürer; bu sayfaya
+    "E-Okul Giriş Kayıtları" menüsünden dönebilirsiniz.</p>
+</div>
+
+<div class="bekleme" id="bekleme" hidden>
+  <span class="mesaj" id="bekleme-mesaji"></span>
+  <button class="btn btn-success ok" id="devam">Devam</button>
+</div>
+
+<div class="hp-kart" id="sonuc" hidden>
+  <div class="hp-bilgi"><span class="hp-adi">Sonuç</span><span id="sonuc-ozet" class="hp-tur"></span></div>
+  <table class="table sonuc-tablo"><thead><tr><th>Şube</th><th>Durum</th><th class="center">Süre</th></tr></thead><tbody id="sonuc-satirlari"></tbody></table>
+</div>
+
+<div class="hp-kart">
+  <div class="hp-bilgi"><span class="hp-adi">Kayıt</span></div>
+  <pre class="kayit" id="kayit">{{ is.cikti }}</pre>
+</div>
+{% endblock %}
+{% block betik %}
+<script>
+  const csrf = "{{ csrf_token }}";
+  const adres = { durum: "{% url 'eokul:is_durumu' is.kimlik %}", devam: "{% url 'eokul:is_devam' is.kimlik %}",
+                  durdur: "{% url 'eokul:is_durdur' is.kimlik %}" };
+  const rozet = { tamam: ["hp-chip-gun","tamamlandı"], sorunlu: ["hp-chip-kirmizi","sorunlu"], durduruldu: ["hp-chip-gri","durduruldu"],
+                  bekliyor: ["hp-chip-nobet","onay bekliyor"], calisiyor: ["hp-chip-ders","çalışıyor"], yarim: ["hp-chip-gri","yarım kaldı"] };
+  const post = url => fetch(url, { method: "POST", headers: { "X-CSRFToken": csrf } });
+  const $ = id => document.getElementById(id);
+  let zamanlayici, sonAdim = null;
+
+  async function yenile() {
+    const d = await (await fetch(adres.durum)).json();
+    const [sinif, metin] = rozet[d.durum];
+    $("durum-rozeti").innerHTML = `<span class="hp-meta-chip ${sinif}">${metin}</span>`;
+    const pre = $("kayit"), altta = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+    if (pre.textContent !== d.cikti) { pre.textContent = d.cikti; if (altta) pre.scrollTop = pre.scrollHeight; }
+    $("bekleme").hidden = d.durum !== "bekliyor";
+    if (d.bekleme_no !== sonAdim || d.durum !== "bekliyor") { $("devam").disabled = false; $("devam").textContent = "Devam"; }
+    sonAdim = d.bekleme_no;
+    $("bekleme-mesaji").textContent = d.bekleme;
+    const suruyor = d.durum === "bekliyor" || d.durum === "calisiyor";
+    $("durdur").hidden = !suruyor;
+    if (d.sonuc) {
+      $("sonuc").hidden = false;
+      const s = d.sonuc.sonuclar, iyi = s.filter(x => x[1] === "tamam").length;
+      $("sonuc-ozet").textContent = s.length ? `${iyi}/${s.length} şube sorunsuz` : (d.sonuc.mesaj || "");
+      $("sonuc-satirlari").innerHTML = s.map(([sube, durum, sure]) =>
+        `<tr><td>${sube}</td><td><span class="hp-meta-chip ${durum === "tamam" ? "hp-chip-gun" : "hp-chip-kirmizi"}">${durum}</span></td>` +
+        `<td class="center">${sure.toFixed(1)} sn</td></tr>`).join("");
+    }
+    if (!suruyor) clearInterval(zamanlayici);
+  }
+  // Devam: komut onayı alıp mesaj değişene ya da iş bitene dek kilitli kalır (çift basma bir sonraki adımı atlamasın)
+  $("devam").addEventListener("click", async () => {
+    $("devam").disabled = true; $("devam").textContent = "Gönderildi…";
+    await post(adres.devam); yenile();
+  });
+  $("durdur").addEventListener("click", async () => { if (confirm("E-Okul girişi durdurulsun mu? Tarayıcı kapanır.")) { await post(adres.durdur); yenile(); } });
+  const pre = $("kayit"); pre.scrollTop = pre.scrollHeight;
+  yenile(); zamanlayici = setInterval(yenile, 1500);
+</script>
+{% endblock %}

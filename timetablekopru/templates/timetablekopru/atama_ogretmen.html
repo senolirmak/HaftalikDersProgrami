@@ -1,0 +1,173 @@
+{% extends "timetablekopru/base.html" %}
+{% block baslik %}Öğretmene Ders Atama{% endblock %}
+{% block sayfa_basligi %}Öğretmene Ders Atama{% endblock %}
+{% block ust_dugmeler %}<a href="{% url 'timetablekopru:atama_sube' calisma.pk %}{% if sec %}?vurgu={{ sec.pk }}{% endif %}" style="font-size:14px;font-weight:600;text-decoration:none">Şube görünümüne geç →</a>{% endblock %}
+{% block icerik %}
+<main class="fk-ana yan">
+  <nav class="kart tasma yan-liste cok-dar" aria-label="Öğretmenler">
+    <form method="get" style="padding:12px;border-bottom:1px solid var(--ince)"><label><span class="gizli">Öğretmen ara</span><input type="search" name="q" value="{{ q }}" placeholder="Öğretmen ara"></label></form>
+    <div class="kaydir">
+    {% for o in liste %}
+      <a href="?ogretmen={{ o.pk }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if sec and o.pk == sec.pk %}secili{% endif %}">
+        <span>{% if sec and o.pk == sec.pk %}<b>{{ o.ad }}</b>{% else %}{{ o.ad }}{% endif %}<br><small>{{ o.brans|default:"—" }}{% if o.gorev != "kadrolu" %} · {{ o.get_gorev_display }}{% endif %}</small></span>
+        <span class="sayi {{ o.durum }}">{{ o.yuk }}/{{ o.maks_saat }}</span></a>
+    {% endfor %}
+    </div>
+  </nav>
+
+  {% if sec %}
+  <section class="genis" style="display:flex;flex-direction:column;gap:16px" aria-label="Atamalar">
+    <div class="kart ic" style="gap:10px">
+      <div class="satir" style="justify-content:space-between;align-items:baseline">
+        <h2 style="font-size:17px">{{ sec.ad }} · {{ sec.brans|default:"branş yok" }}</h2>
+        <span style="font-size:14px;color:var(--koyu-ikincil)"><b>{{ sec.yuk }}</b> saat atandı · üst sınır {{ sec.maks_saat }}</span>
+      </div>
+      <div class="cubuk" role="img" aria-label="Ders yükü {{ sec.yuk }} / {{ sec.maks_saat }} saat"><div class="{% if sec.yuk > sec.maks_saat %}asim{% endif %}" style="width:{{ sec.yuzde }}%"></div></div>
+    </div>
+
+    <div class="kart tasma">
+      <div class="tablo-kutu">
+        <table class="fk-t" style="min-width:560px">
+          <thead><tr><th>Ders</th><th>Şube(ler)</th><th>Toplam saat</th><th>Blok</th><th style="width:40px"><span class="gizli">Tümünü kaldır</span></th></tr></thead>
+          <tbody>
+          {% for s in satirlar %}
+            <tr><td>{{ s.ders.ad }}{% if s.ttk_disi %} <span class="hap uyari" style="font-size:11px;padding:2px 7px" title="Öğretmenin işaretli TTK derslerinde yok">TTK dışı</span>{% endif %}</td>
+              <td><div class="satir" style="gap:6px">{% for a in s.atamalar %}
+                <form method="post" class="sube-cip" onsubmit="return confirm('{{ s.ders.ad }} — {{ a.sube.ad|default:'yer tutucu' }} ataması kaldırılsın mı?')">
+                  {% csrf_token %}<input type="hidden" name="islem" value="sil"><input type="hidden" name="ogretmen" value="{{ sec.pk }}"><input type="hidden" name="atama" value="{{ a.pk }}">
+                  <span>{{ a.sube.ad|default:"(yer tutucu)" }} <small>{{ a.saat }} sa{% if a.ortaklar %} · birlikte: {{ a.ortaklar }}{% endif %}</small></span>
+                  <button aria-label="{{ a.sube.ad|default:'Yer tutucu' }} atamasını kaldır" title="Bu şubeyi kaldır">×</button></form>{% endfor %}</div></td>
+              <td>{{ s.toplam }}</td>
+              <td><span class="kod">{{ s.blok }}</span></td>
+              <td>{% if s.atamalar|length > 1 %}<form method="post" class="satir-ici" onsubmit="return confirm('{{ s.ders.ad }}: {{ s.atamalar|length }} şubenin ({% for a in s.atamalar %}{{ a.sube.ad }}{% if not forloop.last %}, {% endif %}{% endfor %}) TÜMÜ kaldırılsın mı?')">
+                {% csrf_token %}<input type="hidden" name="islem" value="sil"><input type="hidden" name="ogretmen" value="{{ sec.pk }}">
+                {% for a in s.atamalar %}<input type="hidden" name="atama" value="{{ a.pk }}">{% endfor %}
+                <button class="ikon-btn" aria-label="{{ s.ders.ad }} tüm şubelerini kaldır" title="Tüm şubeleri kaldır"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path></svg></button></form>{% endif %}</td></tr>
+          {% empty %}
+            <tr><td colspan="5" class="soluk">Henüz atama yok.</td></tr>
+          {% endfor %}
+          <tr class="yeni">
+            <td colspan="5">
+              <form method="post" class="satir" style="align-items:flex-start" id="ekle-form">
+                {% csrf_token %}<input type="hidden" name="islem" value="ekle"><input type="hidden" name="ogretmen" value="{{ sec.pk }}">
+                <label style="flex:1 1 220px"><span class="gizli">Ders</span>
+                  <select name="ders" id="ders-sec" required><option value="">Ders seçin</option>{% for d in dersler %}<option value="{{ d.pk }}">{{ d.ad }}</option>{% endfor %}</select></label>
+                <div style="flex:2 1 280px;display:flex;flex-direction:column;gap:8px">
+                  <div id="aday-kutu" class="aciklama" hidden></div>
+                  <div id="sube-kutu" class="satir" style="gap:6px 12px;font-size:13px"><span class="soluk">Önce ders seçin</span></div>
+                  <div id="sube-aciklama" class="aciklama" hidden></div>
+                </div>
+                <label style="flex:0 1 80px"><span class="gizli">Saat</span><input type="number" name="saat" min="1" max="20" placeholder="saat" title="Boş: düzeyin haftalık saati"></label>
+                <label style="flex:0 1 90px"><span class="gizli">Blok</span><input name="blok" placeholder="blok" title="Boş: dersin düzey blok yapısı"></label>
+                <button class="btn ana kucuk ok" type="submit">Ekle</button>
+              </form>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bilgi-kutu">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
+      <span>{% if ttk_aktif %}Ders seçimi yalnızca öğretmenin TTK'ya göre okutabildiği (Öğretmenler ekranında işaretli) dersleri gösterir.{% else %}TTK denetimi kapalı: ders seçiminde tüm dersler çıkar (öğretmenin okuttukları başta).{% endif %} Ders seçince o dersi okutabilen öğretmenler ve yükleri görünür. Şube listesinde boş şubeler normal, başka öğretmendeki şubeler “→ AD” ile (seçilirse o öğretmenden alınır), ortak derslerde (ör. Görsel Sanatlar/Müzik) “+ AD” ile (ikinci öğretmen eklenir) gösterilir. Öğretmenden kaldırılan ders aşağıdaki tabloya düşer.</span>
+    </div>
+
+    <div class="kart tasma" id="atanmamis">
+      <div class="kart-bas">
+        <h2 style="font-size:16px">Öğretmeni atanmamış dersler{% if atanmamis %} <span class="hap uyari">{{ atanmamis|length }}</span>{% endif %}</h2>
+        <span class="soluk" style="font-size:13px">Programa girmez; bir öğretmene atayın ya da listeden çıkarın</span>
+      </div>
+      {% if atanmamis %}
+      <div class="tablo-kutu">
+        <table class="fk-t atanmamis-t">
+          <thead><tr><th>Ders</th><th>Şube</th><th>Saat</th><th>Blok</th><th>Önceki öğretmen</th><th style="min-width:260px">Atanabilecek öğretmen</th><th style="width:40px"><span class="gizli">Çıkar</span></th></tr></thead>
+          <tbody>
+          {% for r in atanmamis %}
+            <tr>
+              <td>{{ r.ders.ad }}{% if r.tur == "zorunlu" %} <span class="hap gri" style="font-size:11px;padding:2px 7px" title="Zorunlu ders, şubede hiç ataması yok">zorunlu</span>{% endif %}</td>
+              <td>{{ r.sube.ad }}</td>
+              <td>{{ r.saat }}</td>
+              <td><span class="kod">{{ r.blok }}</span></td>
+              <td>{{ r.onceki|default:"—" }}</td>
+              <td>
+                <form method="post" class="satir" style="gap:6px;flex-wrap:nowrap">
+                  {% csrf_token %}<input type="hidden" name="islem" value="havuz_ata"><input type="hidden" name="ogretmen" value="{{ sec.pk }}">
+                  <input type="hidden" name="havuz" value="{{ r.id }}"><input type="hidden" name="ders" value="{{ r.ders.pk }}"><input type="hidden" name="sube" value="{{ r.sube.pk }}">
+                  <label style="flex:1 1 auto;min-width:0"><span class="gizli">{{ r.ders.ad }} {{ r.sube.ad }} için öğretmen</span>
+                    <select name="atanacak" required>
+                      <option value="">— öğretmen seçin —</option>
+                      {% for a in r.adaylar %}<option value="{{ a.o.pk }}"{% if not a.uygun %} style="color:#9A4A06"{% endif %}{% if a.o.pk == sec.pk and a.uygun %} selected{% endif %}>{{ a.o.ad }} · {{ a.yuk }}/{{ a.o.maks_saat }}{% if a.okutuyor %} · bu dersi okutuyor{% endif %}{% if not a.uygun %} · yük aşar{% endif %}</option>{% endfor %}
+                    </select></label>
+                  <button class="btn ana kucuk ok" type="submit">Ata</button>
+                </form>
+              </td>
+              <td>{% if r.tur == "havuz" %}<form method="post" class="satir-ici" onsubmit="return confirm('{{ r.ders.ad }} — {{ r.sube.ad }} öğretmensiz dersler listesinden çıkarılsın mı? (Programa girmez.)')">
+                {% csrf_token %}<input type="hidden" name="islem" value="havuz_sil"><input type="hidden" name="ogretmen" value="{{ sec.pk }}"><input type="hidden" name="havuz" value="{{ r.id }}">
+                <button class="ikon-btn" aria-label="{{ r.ders.ad }} {{ r.sube.ad }} listeden çıkar" title="Listeden çıkar"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path></svg></button></form>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="soluk" style="padding:14px 18px;margin:0;font-size:14px">Öğretmensiz ders yok. Bir öğretmenden ders kaldırınca burada görünür.</p>
+      {% endif %}
+    </div>
+  </section>
+  {% else %}
+  <section class="kart ic genis"><p class="soluk">Öğretmen yok. Önce Öğretmenler ekranından ekleyin.</p></section>
+  {% endif %}
+</main>
+{% endblock %}
+{% block betik %}
+<script>
+(() => {
+  const veri = {{ subeler_json|safe }};
+  const sec = document.getElementById("ders-sec"), kutu = document.getElementById("sube-kutu");
+  const aday = document.getElementById("aday-kutu"), acik = document.getElementById("sube-aciklama");
+  if (!sec) return;
+  const el = (t, c, m) => { const e = document.createElement(t); if (c) e.className = c; if (m !== undefined) e.textContent = m; return e; };
+  sec.addEventListener("change", () => {
+    const v = veri[sec.value];
+    kutu.replaceChildren(); aday.replaceChildren(); acik.replaceChildren();
+    aday.hidden = acik.hidden = true;
+    if (!v) { kutu.append(el("span", "soluk", "Önce ders seçin")); return; }
+    // 1) Bu dersi okutabilen öğretmenler ve yükleri
+    if (v.adaylar.length) {
+      aday.hidden = false;
+      aday.append(el("b", "", "Bu dersi okutabilenler: "));
+      v.adaylar.forEach((o, i) => {
+        const dolu = o.yuk >= o.maks;
+        const c = el("span", "tekil-cip" + (dolu ? " darbogaz" : ""), (o.ben ? "● " : "") + o.ad + " ");
+        c.append(el("small", "", o.yuk + "/" + o.maks));
+        aday.append(c);
+      });
+    }
+    // 2) Şubeler: boş / başka öğretmende (taşınabilir) / ortak ders (ikinci öğretmen)
+    if (!v.subeler.length) { kutu.append(el("span", "soluk", "Uygun şube yok (hepsi bu öğretmende ya da düzey saati tanımsız)")); return; }
+    let tasinabilir = false, ortak = false;
+    for (const s of v.subeler) {
+      const lab = el("label", "onay"); lab.style.fontSize = "13px";
+      const i = document.createElement("input"); i.type = "checkbox"; i.value = s.id;
+      i.name = s.durum === "baska" ? "tasi" : "sube";
+      let metin = " " + s.ad + (s.saat ? ` (${s.saat})` : "");
+      if (s.durum === "baska") { tasinabilir = true; lab.style.opacity = ".75"; metin += " → " + s.kim; }
+      if (s.durum === "ortak") { ortak = true; metin += " + " + s.kim; }
+      lab.append(i, metin);
+      if (s.durum === "baska") lab.title = s.kim + " öğretmeninden bu öğretmene alınır";
+      if (s.durum === "ortak") lab.title = "Ortak ders: " + s.kim + " ile birlikte okutulur";
+      kutu.append(lab);
+    }
+    const not = [];
+    if (tasinabilir) not.push("“→ AD” ile işaretli şubeler başka öğretmendedir; seçerseniz o öğretmenden bu öğretmene alınır (saat, blok ve derslik korunur).");
+    if (ortak) not.push("“+ AD” ile işaretli şubelerde ders ortaktır; seçerseniz bu öğretmen birlikte okutan olarak eklenir.");
+    if (not.length) { acik.hidden = false; acik.textContent = not.join(" "); }
+  });
+  document.getElementById("ekle-form").addEventListener("submit", e => {
+    const t = [...document.querySelectorAll("#sube-kutu input[name=tasi]:checked")];
+    if (t.length && !confirm(t.length + " şube başka öğretmenden bu öğretmene alınacak. Devam edilsin mi?")) e.preventDefault();
+  });
+})();
+</script>
+{% endblock %}

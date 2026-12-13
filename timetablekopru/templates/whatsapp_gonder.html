@@ -1,0 +1,121 @@
+{% extends "haftalik_program_kok.html" %}
+{% comment %}WhatsApp ile gönder: yayındaki Haftalık Programı öğretmen ve sınıf başına RESİM (PNG) olarak paylaşmak için.
+Kök şablon üzerinde; sol menü yok, yalnız GERİ (Raporlar sayfasına) vardır. Tek liste: her öğretmen bir satır; rehber olduğu sınıfların
+programları aynı satırda bağlantı olarak durur. Üstte gezinti çubuğu (arama, süzgeçler, ilerleme); "Gönderildi" işaretleri bu tarayıcıda
+(localStorage) tutulur. Bağlam: calisma, uygulama, satirlar (her birinde siniflar), sahipsiz, siniflar, neden.{% endcomment %}
+{% block program_baslik %}WhatsApp ile Gönder{% endblock %}
+{% block program_geri_url %}{% url 'timetablekopru:raporlar' calisma.pk %}{% endblock %}
+{% block program_geri_url2 %}{% url 'timetablekopru:raporlar' calisma.pk %}{% endblock %}
+{% block program_geri_etiket %}GERİ{% endblock %}
+{% block program_sayfa_basligi %}WhatsApp ile Gönder · {{ calisma.ad }}{% endblock %}
+{% block program_icerik %}
+  {% if neden %}
+  <div class="bilgi-kutu" role="status"><span>{{ neden }}</span></div>
+  {% else %}
+  <section class="kart tasma" aria-labelledby="wa" id="wa-kart" data-anahtar="wa-{{ calisma.pk }}-{{ uygulama.pk|default:0 }}">
+    <div class="kart-bas" style="gap:10px">
+      <h2 id="wa" style="font-size:17px">Öğretmen ve Sınıf Programları</h2>
+      <span class="soluk" style="font-size:13px">{{ satirlar|length }} öğretmen · {{ telefonlu }} telefonlu · {{ siniflar|length }} sınıf · {{ uygulama.uygulama_tarihi|date:"d.m.Y" }} uygulaması</span>
+      <span style="flex:1"></span>
+      <a class="btn kucuk" href="{% url 'timetablekopru:whatsapp_zip' calisma.pk %}">Öğretmen Ders Programı (ZIP)</a>
+      <a class="btn kucuk" href="{% url 'timetablekopru:whatsapp_sinif_zip' calisma.pk %}">Sınıf Ders Programı (ZIP)</a>
+    </div>
+    <div class="wa-nav" role="toolbar" aria-label="Liste gezinti çubuğu">
+      <input type="search" id="wa-ara" placeholder="Öğretmen, branş ya da sınıf ara…" aria-label="Ara" autocomplete="off">
+      <div class="sekmeler" id="wa-sekmeler">
+        <button type="button" class="sekme kucuk secili" data-suz="hepsi">Tümü <b id="n-hepsi">{{ satirlar|length }}</b></button>
+        <button type="button" class="sekme kucuk" data-suz="bekleyen">Gönderilecek <b id="n-bekleyen">0</b></button>
+        <button type="button" class="sekme kucuk" data-suz="gonderildi">Gönderildi <b id="n-gonderildi">0</b></button>
+        <button type="button" class="sekme kucuk" data-suz="rehber">Sınıf Rehberi <b>{{ rehberli }}</b></button>
+        <button type="button" class="sekme kucuk" data-suz="numarasiz">Numarası Yok <b id="n-numarasiz">0</b></button>
+      </div>
+      <span class="soluk" id="wa-ilerleme" style="font-size:13px;white-space:nowrap"></span>
+      <button type="button" class="btn kucuk gri" id="wa-genis" aria-expanded="false">Tüm Listeyi Göster</button>
+    </div>
+    <form method="post" id="tel-form">{% csrf_token %}<input type="hidden" name="islem" value="telefon">
+    <div class="wa-liste" id="wa-liste">
+    <table class="tablo" style="width:100%">
+      <thead><tr><th style="width:44px" title="Gönderildi">✓</th><th>Öğretmen</th><th>Rehber Olduğu Sınıf</th><th>Ders</th><th>Nöbet</th><th>Cep Telefonu</th><th>Resim</th><th>WhatsApp</th></tr></thead>
+      <tbody>
+      {% for x in satirlar %}<tr data-ad="{{ x.p.ad }} {{ x.o.brans }}{% for z in x.siniflar %} {{ z.p.ad }}{% endfor %}" data-id="{{ x.o.pk|default:x.p.ad }}" data-rehber="{% if x.siniflar %}1{% else %}0{% endif %}" data-numara="{% if x.wa %}1{% else %}0{% endif %}">
+        <td><input type="checkbox" class="wa-tamam" aria-label="{{ x.p.ad }} için gönderildi"></td>
+        <td><b>{{ x.p.ad }}</b>{% if x.o and x.o.brans %}<small class="soluk" style="display:block">{{ x.o.brans }}</small>{% endif %}</td>
+        <td>{% for z in x.siniflar %}<span class="hap mavi" style="margin:0 4px 4px 0"><a href="{% url 'timetablekopru:whatsapp_sinif_png' calisma.pk %}?ad={{ z.p.ad|urlencode }}" target="_blank" rel="noopener" title="{{ z.p.ad }} sınıf programı resmi">{{ z.p.ad }}</a></span>{% empty %}<span class="soluk">—</span>{% endfor %}</td>
+        <td>{{ x.p.haftalik_saat }}</td>
+        <td>{% if x.nobet %}{{ x.nobet }}{% else %}<span class="soluk">—</span>{% endif %}</td>
+        <td>{% if x.o %}<input type="tel" name="tel_{{ x.o.pk }}" value="{{ x.o.telefon }}" placeholder="05xx xxx xx xx" style="width:140px"{% if x.gecersiz %} aria-invalid="true" title="Geçersiz numara"{% endif %}>{% else %}<span class="soluk">kayıtlı değil</span>{% endif %}</td>
+        <td>{% if x.o %}<a href="{% url 'timetablekopru:whatsapp_png' calisma.pk x.o.pk %}" target="_blank" rel="noopener">Önizle / İndir</a>{% endif %}</td>
+        <td>{% if x.wa %}<a class="btn kucuk" href="{{ x.wa }}" target="_blank" rel="noopener">WhatsApp’ı Aç</a>{% elif x.gecersiz %}<span class="hap uyari">geçersiz numara</span>{% else %}<span class="soluk">numara yok</span>{% endif %}</td>
+      </tr>{% endfor %}
+      <tr id="wa-bos" hidden><td colspan="8" class="soluk" style="padding:18px;text-align:center">Bu süzgece uyan kayıt yok.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="r" style="padding:12px 20px;gap:14px;flex-wrap:wrap"><span class="g soluk" style="font-size:12.5px">Gönderim elle yapılır: “WhatsApp’ı Aç” sizin WhatsApp’ınızda öğretmenle sohbeti açar; resmi önizlemeden kaydedip (ya da ZIP’ten alıp) sohbete ekleyin, sonra “✓” kutusunu işaretleyin. İşaretler yalnız bu tarayıcıda tutulur. Rehber olduğu sınıfın programı aynı öğretmene gider (rehberlik ataması Okul Yönetim verisinden gelir). Telefonlar yalnız bu sunucuda tutulur; resimler yayındaki çözümden çizilir.</span>
+      <button class="btn kucuk ok" type="submit">Telefonları Kaydet</button></div>
+    </form>
+    {% if sahipsiz %}
+    <div class="r" style="padding:12px 20px;gap:8px;flex-wrap:wrap;border-top:1px solid var(--ince)">
+      <span class="g" style="flex:0 0 100%;font-size:13px"><b>Rehber öğretmeni olmayan ya da rehberin dersi bulunmayan sınıflar ({{ sahipsiz|length }})</b></span>
+      {% for z in sahipsiz %}<span class="hap gri"><a href="{% url 'timetablekopru:whatsapp_sinif_png' calisma.pk %}?ad={{ z.p.ad|urlencode }}" target="_blank" rel="noopener" title="{% if z.rehber %}Rehber: {{ z.rehber }}{% else %}Rehber atanmamış{% endif %}">{{ z.p.ad }}</a></span>{% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  <style>
+    .wa-nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--ince);background:var(--baslik-z);position:sticky;top:0;z-index:2}
+    .wa-nav input[type=search]{max-width:280px}
+    .wa-nav .sekme b{margin-left:4px;font-weight:700}
+    .wa-liste{max-height:430px;overflow:auto}
+    .wa-liste.genis{max-height:none}
+    .wa-liste thead th{position:sticky;top:0;background:var(--baslik-z);z-index:1}
+    .wa-liste tr.yapildi td{background:var(--ok-z);opacity:.85}
+    .wa-liste tr.yapildi td b{text-decoration:line-through;text-decoration-color:#8aa}
+    .wa-liste td .hap a{text-decoration:none}
+  </style>
+  <script>
+  (function(){
+    var kart=document.getElementById("wa-kart"), anahtar=kart.dataset.anahtar;
+    var satirlar=[].slice.call(kart.querySelectorAll("tbody tr[data-id]")), bos=document.getElementById("wa-bos");
+    var ara=document.getElementById("wa-ara"), suz="hepsi";
+    var kayit={}; try{kayit=JSON.parse(localStorage.getItem(anahtar)||"{}")}catch(e){}
+    function kaydet(){try{localStorage.setItem(anahtar,JSON.stringify(kayit))}catch(e){}}
+    function tr(s){return s.toLocaleLowerCase("tr")}
+    function uygula(){
+      var q=tr(ara.value.trim()), gorunen=0, yapilan=0, bekleyen=0, numarasiz=0;
+      satirlar.forEach(function(tr_){
+        var tamam=!!kayit[tr_.dataset.id], cb=tr_.querySelector(".wa-tamam");
+        cb.checked=tamam; tr_.classList.toggle("yapildi",tamam);
+        if(tamam) yapilan++; else bekleyen++;
+        if(tr_.dataset.numara==="0") numarasiz++;
+        var ok=(!q||tr(tr_.dataset.ad).indexOf(q)>-1)&&(suz==="hepsi"||(suz==="bekleyen"&&!tamam)||(suz==="gonderildi"&&tamam)||(suz==="rehber"&&tr_.dataset.rehber==="1")||(suz==="numarasiz"&&tr_.dataset.numara==="0"));
+        tr_.hidden=!ok; if(ok) gorunen++;
+      });
+      bos.hidden=gorunen>0;
+      document.getElementById("n-bekleyen").textContent=bekleyen;
+      document.getElementById("n-gonderildi").textContent=yapilan;
+      document.getElementById("n-numarasiz").textContent=numarasiz;
+      document.getElementById("wa-ilerleme").textContent=yapilan+" / "+satirlar.length+" gönderildi";
+    }
+    kart.addEventListener("change",function(e){
+      if(!e.target.classList.contains("wa-tamam")) return;
+      var id=e.target.closest("tr").dataset.id;
+      if(e.target.checked) kayit[id]=1; else delete kayit[id];
+      kaydet(); uygula();
+    });
+    document.getElementById("wa-sekmeler").addEventListener("click",function(e){
+      var b=e.target.closest("[data-suz]"); if(!b) return;
+      suz=b.dataset.suz;
+      [].forEach.call(this.querySelectorAll(".sekme"),function(x){x.classList.toggle("secili",x===b)});
+      uygula();
+    });
+    ara.addEventListener("input",uygula);
+    var genis=document.getElementById("wa-genis"), liste=document.getElementById("wa-liste");
+    genis.addEventListener("click",function(){
+      var a=liste.classList.toggle("genis");
+      genis.textContent=a?"Listeyi Daralt":"Tüm Listeyi Göster"; genis.setAttribute("aria-expanded",a);
+    });
+    uygula();
+  })();
+  </script>
+  {% endif %}
+{% endblock %}

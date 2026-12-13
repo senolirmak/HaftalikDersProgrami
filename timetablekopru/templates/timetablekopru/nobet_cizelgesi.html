@@ -1,0 +1,46 @@
+{% extends "timetablekopru/base.html" %}
+{% block baslik %}Haftalık nöbet çizelgesi{% endblock %}
+{% block adim %}run_{{ r.no }}{% if r.secili_deneme %} / {{ r.secili_deneme }}{% endif %}{% endblock %}
+{% block sayfa_basligi %}Haftalık nöbet çizelgesi{% endblock %}
+{% block icerik %}
+{% include "timetablekopru/_kalite_seridi.html" %}
+<div class="fk-kabuk">
+{% include "timetablekopru/_iyilestirme_menu.html" %}
+<main class="fk-ana">
+  {% if uygulama_kilidi %}
+  <div class="bilgi-kutu" role="status" style="margin-bottom:14px"><span>Bu çalışmanın programı yayında olduğu için nöbet günü takas önerileri kapalıdır. Takas yapmak için önce uygulamayı geri alın ya da çalışmayı kopyalayın.</span></div>
+  {% elif takas %}
+  <section class="kart tasma" aria-labelledby="ntk" style="margin-bottom:14px">
+    <div class="kart-bas" style="padding:14px 20px"><h2 id="ntk" style="font-size:16px">Nöbet Günü Takas Önerileri</h2>
+      <span class="soluk" style="font-size:13px">{% if takas.takaslar %}{{ takas.takaslar|length }} takas · sayılan pencere {{ takas.once }} → {{ takas.sonra }}{% else %}öneri yok{% endif %}</span></div>
+    <form method="post" onsubmit="return confirm('Seçili takaslar uygulansın mı? Önce tüm kurallar ve FET kilitli doğrulama sınanır; geçerse nöbet günleri ve nöbet dosyaları güncellenir (eskileri yedeklenir).')">
+    {% csrf_token %}<input type="hidden" name="islem" value="takas_uygula">
+    {% for t in takas.takaslar %}
+    <label class="r" style="padding:10px 20px;gap:14px;flex-wrap:wrap;cursor:pointer">
+      {% if not uygulama_kilidi %}<input type="checkbox" name="takas" value="{{ t.a }}|{{ t.b }}" checked aria-label="Takası seç">{% endif %}
+      <span class="g"><b>{{ t.a }}</b> {{ t.a_gun }} → {{ t.b_gun }} <span class="soluk">·</span> <b>{{ t.b }}</b> {{ t.b_gun }} → {{ t.a_gun }}
+        <small>pencere: {{ t.a }} {{ t.a_once }} → {{ t.a_sonra }}, {{ t.b }} {{ t.b_once }} → {{ t.b_sonra }}</small></span>
+      {% if t.istisna %}<span class="hap uyari" title="Kapsama eşiğin 1 altına iner; uygulanırsa bu gün+saat için eşik düşürülür">kapsama: {% for x in t.istisna %}{{ x.gun }} {{ x.saat }}. saat {{ x.esik }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+      <span class="hap ok">−{{ t.kazanc }} pencere</span>
+    </label>
+    {% empty %}<div class="r" style="padding:12px 20px"><span class="g soluk">Tüm kurallara uyan, pencereyi azaltan bir nöbet günü takası bulunamadı.</span></div>{% endfor %}
+    {% if takas.alternatifler %}
+    <div class="r" style="padding:10px 20px 4px"><span class="g"><b>Pencereyi azaltmayan alternatif takaslar</b> <small class="soluk">({{ takas.alternatifler|length }}) · kurallara uyar, sayılan pencere değişmez; nöbeti başka güne almak gerektiğinde kullanılır. Öğretmen başına tek takas seçin.</small></span></div>
+    {% for t in takas.alternatifler %}
+    <label class="r" style="padding:8px 20px;gap:14px;flex-wrap:wrap;cursor:pointer">
+      {% if not uygulama_kilidi %}<input type="checkbox" name="takas" value="{{ t.a }}|{{ t.b }}" aria-label="Alternatif takası seç">{% endif %}
+      <span class="g"><b>{{ t.a }}</b> {{ t.a_gun }} → {{ t.b_gun }} <span class="soluk">·</span> <b>{{ t.b }}</b> {{ t.b_gun }} → {{ t.a_gun }}
+        <small>pencere: {{ t.a }} {{ t.a_once }} → {{ t.a_sonra }}, {{ t.b }} {{ t.b_once }} → {{ t.b_sonra }}</small></span>
+      {% if t.istisna %}<span class="hap uyari" title="Kapsama eşiğin 1 altına iner; uygulanırsa bu gün+saat için eşik düşürülür">kapsama: {% for x in t.istisna %}{{ x.gun }} {{ x.saat }}. saat {{ x.esik }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+      <span class="hap gri">±0 pencere</span>
+    </label>
+    {% endfor %}{% endif %}
+    <div class="r" style="padding:10px 20px;gap:14px;flex-wrap:wrap"><span class="g soluk" style="font-size:12.5px">Her öneri yasak günlere, nöbet günü 3–4 ders sınırına, her saatte en az boş nöbetçi kuralına ve kapalı saatlere göre ön elemeden geçmiştir; boş nöbetçi sayısı eşiğin en çok 1 altına inebilir (“kapsama” etiketi: uygulanınca o gün+saat için eşik düşürülür, kalıcıdır). “Uygula”da ayrıca nöbet kısıtları yeniden hazırlanır, zorunlu kurallar denetlenir ve program FET’e kilitli doğrulatılır; biri başarısız olursa hiçbir şey değişmez. Dersler yerinde kalır. Nöbetin adil dağılımı (ortak ders payı, Cuma sırası) denetlenmez.</span>
+      {% if takas.takaslar or takas.alternatifler %}{% if not uygulama_kilidi %}<button class="btn kucuk ana ok" type="submit">Seçili Takasları Uygula</button>{% endif %}{% endif %}</div>
+    </form>
+  </section>
+  {% endif %}
+  {% include "timetablekopru/_nobet_cizelgesi.html" %}
+</main>
+</div>
+{% endblock %}

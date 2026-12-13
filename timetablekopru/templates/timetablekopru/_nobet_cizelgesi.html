@@ -1,0 +1,15 @@
+{% load timetablekopru_ek %}  {% if nobet_cizelgesi %}
+  <section class="kart ic" aria-labelledby="nbc" id="nobet-cizelgesi">
+    <div class="satir" style="justify-content:space-between;align-items:baseline">
+      <h2 id="nbc">Haftalık Nöbet Çizelgesi</h2>
+      <span class="aciklama">{{ calisma.nobet_gorevleri.count }} görev · düzenleme için <a href="{% url 'timetablekopru:ozel' calisma.pk %}#dagitim">Özel Ayarlar</a></span>
+    </div>
+    <table class="nobet-tablo">
+      <thead><tr>{% for g in nobet_cizelgesi %}<th>{{ gun_kisa|get_item:g.gun|default:g.gun }} <span class="hap gri">{{ g.gorevler|length }}</span></th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for satir in nobet_satirlari %}<tr>{% for n in satir %}<td>{% if n %}<span class="ad" title="{{ n.ogretmen.ad }}">{{ n.ogretmen.ad }}</span>{% if n.yer %}<small title="{{ n.yer }}">{{ n.yer }}</small>{% endif %}{% endif %}</td>{% endfor %}</tr>
+        {% empty %}<tr><td colspan="{{ nobet_cizelgesi|length }}" class="soluk">Nöbet görevi yok.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}

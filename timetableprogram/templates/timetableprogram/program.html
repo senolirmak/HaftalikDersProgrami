@@ -1,0 +1,27 @@
+{% extends "timetableprogram/base.html" %}
+{% block baslik %}{{ p.ad }} · {{ tur_adi }} Programı{% endblock %}
+{% block icerik %}
+<h2 class="page-title page-title-mb">{{ tur_adi }} Ders Programı <small>{{ y.cozum.calisma }}</small></h2>
+
+<div class="hp-kart yazdirma-yok">
+  {% url 'timetableprogram:program' y.cozum.kimlik tur as temel %}
+  <div class="hp-secim">
+    <label for="secim">{{ tur_adi }}:</label>
+    <select id="secim" onchange="location.href='{{ temel }}?ad='+encodeURIComponent(this.value)+'{{ rapor_ek }}'">
+      {% for t in adlar %}<option{% if t == p.ad %} selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select>
+    {% if onceki %}<a class="btn btn-light gri" href="{{ temel }}?ad={{ onceki|urlencode }}{{ rapor_ek }}" title="{{ onceki }}">← Önceki</a>{% endif %}
+    {% if sonraki %}<a class="btn btn-light" href="{{ temel }}?ad={{ sonraki|urlencode }}{{ rapor_ek }}" title="{{ sonraki }}">Sonraki →</a>{% endif %}
+    {% if tur == "sinif" or tur == "ogretmen" %}<a class="btn btn-primary ml-auto" target="_blank"
+       title="Seçili {{ tur_adi|lower }} için {% if tur == 'sinif' %}Sınıf Programları{% else %}Haftalık Ders Programı (Tebliğ){% endif %} (A4) raporunu gösterir; oradan yazdırılır"
+       href="{% if tur == 'sinif' %}{% url 'timetableprogram:tebligat_sinif' y.cozum.kimlik %}{% else %}{% url 'timetableprogram:tebligat' y.cozum.kimlik %}{% endif %}?ad={{ p.ad|urlencode }}">Yazdır</a>
+    {% else %}<button class="btn btn-primary ml-auto" onclick="window.print()">Yazdır</button>{% endif %}
+  </div>
+</div>
+
+<div class="hp-kart">
+  {% include "timetableprogram/_program_ozeti.html" %}
+  {% include "timetableprogram/_program_tablosu.html" %}
+  {% include "timetableprogram/_lejant.html" %}
+</div>
+{% endblock %}

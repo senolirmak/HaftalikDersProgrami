@@ -1,0 +1,75 @@
+{% extends "timetablekopru/base.html" %}
+{% block baslik %}Sınıf/Şube Ders Atama{% endblock %}
+{% block sayfa_basligi %}Sınıf/Şube Ders Atama{% endblock %}
+{% block ust_dugmeler %}
+<span class="hap {% if bos_sayisi %}uyari{% else %}ok{% endif %}" style="font-size:13px;padding:6px 12px">{{ bos_sayisi }} boş hücre</span>
+<form method="post" class="satir-ici" onsubmit="return confirm('{{ kaynak.ad|default:"Önceki çalışma" }} atamaları, bu çalışmada boş olan şube-ders hücrelerine kopyalansın mı?')">
+  {% csrf_token %}<input type="hidden" name="islem" value="kopyala"><input type="hidden" name="duzey" value="{{ duzey }}">
+  <button class="btn" type="submit" title="{{ kaynak.ad|default:'En son çalışma' }}">Geçen Yıldan Kopyala</button></form>
+<a href="{% url 'timetablekopru:atama_ogretmen' calisma.pk %}" style="font-size:14px;font-weight:600;text-decoration:none">← Öğretmen görünümü</a>
+{% endblock %}
+{% block icerik %}
+<main class="fk-ana" style="gap:16px">
+  <div class="sekmeler">
+    {% for z in duzeyler %}<a class="sekme{% if z == duzey %} secili{% endif %}" href="?duzey={{ z }}">{{ z }}. sınıflar</a>{% endfor %}
+    <span style="margin-left:auto;font-size:13px" class="soluk">Hücreye tıklayın → öğretmen seçin</span>
+  </div>
+
+  <section class="kart" style="padding:12px;overflow-x:auto" aria-label="Şube ders tablosu">
+    <table class="matris" style="min-width:{% widthratio dersler|length 1 78 %}px">
+      <thead><tr><th style="width:64px">Şube</th>{% for d in dersler %}<th title="{{ d.ad }}{% if d.tur != 'zorunlu' %} ({{ d.get_tur_display }}){% endif %}">{{ d.gorunen_kisa }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for s in satirlar %}
+        <tr><th>{{ s.sube.ad }}</th>
+          {% for h in s.hucreler %}<td>
+            {% if h.atamalar %}<a class="c{% if h.vurgu %} vurgu{% endif %}{% if h.atamalar|length > 1 %} coklu{% endif %}{% if h.ttk %} ttk{% endif %}{% if secili and secili.anahtar == h.anahtar %} secili-h{% endif %}" href="?duzey={{ duzey }}&hucre={{ h.anahtar }}#secili" title="{% for a in h.atamalar %}{{ a.ogretmen.ad }} · {{ a.saat }} saat ({{ a.blok_yapisi }}){% if not forloop.last %}&#10;{% endif %}{% endfor %}">
+              {% for a in h.atamalar %}{{ a.ogretmen.kisa }}{% if not forloop.last %}<br>{% endif %}{% endfor %}<br>{{ h.atamalar.0.saat }}</a>
+            {% elif h.bos %}<a class="e{% if secili and secili.anahtar == h.anahtar %} secili-h{% endif %}" href="?duzey={{ duzey }}&hucre={{ h.anahtar }}#secili">+ ata</a>
+            {% elif h.gerek or h.ders.tur != "zorunlu" %}<a class="e" style="border-style:dotted;background:#fff;color:var(--ikincil)!important;font-weight:400" href="?duzey={{ duzey }}&hucre={{ h.anahtar }}#secili" title="Seçmeli: şube bu dersi almıyorsa boş kalabilir">+</a>
+            {% else %}<span class="yok">·</span>{% endif %}
+          </td>{% endfor %}</tr>
+      {% empty %}
+        <tr><td class="soluk">Bu düzeyde şube yok.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <div class="satir" style="gap:16px;align-items:stretch">
+    <div class="kart" id="secili" style="flex:2 1 420px;padding:16px 20px">
+      {% if secili %}
+        <div style="font-size:14px;font-weight:600;margin-bottom:10px">Seçili hücre · {{ secili.sube.ad }} / {{ secili.ders.gorunen_kisa }} ({{ secili.ders.ad }}{% if secili.saat %}, {{ secili.saat }} saat{% endif %})</div>
+        {% if secili.mevcut %}
+        <div class="liste-cerceve" style="margin-bottom:12px">
+          {% for a in secili.mevcut %}
+          <div><span>{{ a.ogretmen.ad }} · {{ a.saat }} saat <span class="kod">{{ a.blok_yapisi }}</span></span>
+            <form method="post" class="satir-ici">{% csrf_token %}<input type="hidden" name="islem" value="sil"><input type="hidden" name="atama" value="{{ a.pk }}"><input type="hidden" name="duzey" value="{{ duzey }}"><input type="hidden" name="hucre" value="{{ secili.anahtar }}">
+              <button class="btn kucuk tehlike">Kaldır</button></form></div>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if not secili.mevcut or secili.ders.ortak %}
+        <form method="post" class="satir" style="align-items:flex-end">
+          {% csrf_token %}<input type="hidden" name="islem" value="ekle"><input type="hidden" name="ders" value="{{ secili.ders.pk }}"><input type="hidden" name="sube" value="{{ secili.sube.pk }}">
+          <input type="hidden" name="duzey" value="{{ duzey }}"><input type="hidden" name="hucre" value="{{ secili.anahtar }}">
+          <label class="alan" style="flex:1 1 240px">Öğretmen ({% if ttk_aktif %}yalnızca TTK'ya uygun{% if secili.saat %} ve yükü uygun{% endif %} olanlar önce{% else %}{% if secili.saat %}yükü uygun ve {% endif %}bu dersi okutanlar önce{% endif %})
+            <select name="ogretmen" required>{% for x in secili.adaylar %}<option value="{{ x.o.pk }}"{% if not x.uygun %} style="color:#9A4A06"{% endif %}>{{ x.o.ad }} · {{ x.yuk }}/{{ x.o.maks_saat }} saat{% if x.tur and x.tur != "Asıl" %} · {{ x.tur }}{% endif %}{% if not x.uygun %} · yük aşar{% endif %}</option>{% empty %}<option value="">{% if ttk_aktif %}TTK'ya uygun öğretmen yok{% else %}Uygun öğretmen yok{% endif %}</option>{% endfor %}</select></label>
+          {% if not secili.saat %}<label class="alan" style="flex:0 1 80px">Saat<input type="number" name="saat" min="1" max="20" required></label>{% endif %}
+          <button class="btn ana ok" type="submit"{% if not secili.adaylar %} disabled{% endif %}>Ata</button>
+        </form>
+        {% endif %}
+      {% else %}
+        <div style="font-size:14px;font-weight:600;margin-bottom:6px">Hücre seçin</div>
+        <p class="aciklama">{% if bos_bu %}Bu düzeyde atanmamış: {% for s, d, n in bos_bu|slice:":8" %}{{ s.ad }} {{ d.gorunen_kisa }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if bos_bu|length > 8 %} …{% endif %}{% else %}Bu düzeyde boş zorunlu ders hücresi yok.{% endif %}</p>
+      {% endif %}
+    </div>
+    <div class="kart" style="flex:1 1 260px;padding:16px 20px;font-size:13px;color:var(--koyu-ikincil);display:flex;flex-direction:column;gap:8px">
+      <div style="font-weight:600;font-size:14px;color:var(--metin)">Gösterim</div>
+      <div class="satir" style="gap:8px"><span class="ornek-c">KISA</span>Öğretmen kısa adı / haftalık saat</div>
+      <div class="satir" style="gap:8px"><span class="ornek-c" style="background:var(--mavi);color:#fff">KISA</span>Diğer ekranda seçili öğretmen</div>
+      {% if ttk_aktif %}<div class="satir" style="gap:8px"><span class="ornek-c" style="box-shadow:inset 0 0 0 2px #E0A15C">KISA</span>TTK listesinde olmayan atama</div>{% endif %}
+      <div class="satir" style="gap:8px"><span class="ornek-c" style="border:1px dashed #E0A15C;background:var(--uyari-z);color:var(--uyari);font-weight:600">+</span>Atanmamış zorunlu ders</div>
+    </div>
+  </div>
+</main>
+{% endblock %}

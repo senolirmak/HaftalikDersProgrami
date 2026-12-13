@@ -1,0 +1,73 @@
+{% extends "haftalik_program_kok.html" %}
+{% comment %}Sunucuya Yayınla: Haftalık Programı (nöbet listesiyle) Okul Yönetim sunucusuna gönderir. Kök şablon üzerinde;
+GERİ, Raporlar sayfasına (çalışma bilinmiyorsa FET Çözümleri'ne) döner. Bağlam: kimlik, tarih, nobet_hatasi, nobet_sayisi,
+sunucu_ayarli, gecmis, geri_url.{% endcomment %}
+{% block program_baslik %}Sunucuya Yayınla{% endblock %}
+{% block program_geri_url %}{{ geri_url }}{% endblock %}
+{% block program_geri_url2 %}{{ geri_url }}{% endblock %}
+{% block program_geri_etiket %}GERİ{% endblock %}
+{% block program_sayfa_basligi %}Sunucuya Yayınla · {{ calisma.ad|default:program_adi }}{% endblock %}
+{% block program_icerik %}
+  {# Özet görünüm: yayınlanacak programın bir bakışta durumu #}
+  <section aria-label="Yayınlanacak programın özeti" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+    <div class="kart ic" style="gap:4px;border-left:4px solid {% if y.yerlesen == y.toplam %}#28a745{% else %}#dc3545{% endif %}">
+      <small class="soluk">Yerleşen etkinlik</small>
+      <b style="font-size:24px">{{ y.yerlesen }} / {{ y.toplam }}</b>
+      <small class="soluk">{% if y.yerlesen == y.toplam %}tamamı yerleşti{% else %}yerleşmeyen etkinlik var{% endif %}</small>
+    </div>
+    <div class="kart ic" style="gap:4px;border-left:4px solid #6610f2">
+      <small class="soluk">Öğretmen</small><b style="font-size:24px">{{ y.veri.ogretmenler|length }}</b>
+      <small class="soluk">{{ y.siniflar|length }} şube · {{ y.derslikler|length }} derslik</small>
+    </div>
+    <div class="kart ic" style="gap:4px;border-left:4px solid {% if nobet_hatasi %}#dc3545{% else %}#d97706{% endif %}">
+      <small class="soluk">Nöbet listesi</small>
+      {% if nobet_hatasi %}<b style="font-size:15px;color:#dc3545">okunamadı</b><small class="soluk">{{ nobet_hatasi }}</small>
+      {% else %}<b style="font-size:24px">{{ nobet_sayisi }}</b><small class="soluk">{{ nobet_dosyasi.name }}</small>{% endif %}
+    </div>
+    <div class="kart ic" style="gap:4px;border-left:4px solid #1F5FBF">
+      <small class="soluk">Çözüm</small><b style="font-size:16px">{{ y.cozum.tarih|date:"d.m.Y H:i" }}</b>
+      <small class="soluk">{% if uygulama %}uygulandı {{ uygulama.uygulama_tarihi|date:"d.m.Y" }}{% if uygulama.yururluk_tarihi %} · yürürlük {{ uygulama.yururluk_tarihi|date:"d.m.Y" }}{% endif %}{% else %}çalışmayla ilişkili uygulama yok{% endif %}</small>
+    </div>
+    <div class="kart ic" style="gap:4px;border-left:4px solid {% if sunucu_ayarli %}#198754{% else %}#dc3545{% endif %}">
+      <small class="soluk">Sunucu</small><b style="font-size:15px;overflow-wrap:anywhere">{{ sunucu_url|default:"tanımlı değil" }}</b>
+      <small class="soluk">{% if son_gonderim %}son gönderim {{ son_gonderim.zaman|date:"d.m.Y H:i" }}{% elif sunucu_ayarli %}henüz gönderilmedi{% else %}.env: OKUL_YONETIM_URL ve FET_YAYIN_ANAHTARI gerekli{% endif %}</small>
+    </div>
+  </section>
+
+  <section class="kart ic" style="gap:14px">
+    <p class="aciklama" style="margin:0">Haftalık program, nöbet listesiyle birlikte Okul Yönetim sunucusuna gönderilir ve orada
+      <em>Gelen FET programları</em> listesinde bekler; sunucuda <em>İçeri al</em> ve <em>Aktif yap</em> denmeden kullanılmaz.</p>
+    {% if nobet_hatasi or not sunucu_ayarli %}<div class="bilgi-kutu hata"><span>Gönderilemez: {% if nobet_hatasi %}nöbet listesi okunamadı{% else %}sunucu tanımlı değil{% endif %}. Ayrıntı yukarıdaki özette.</span></div>{% endif %}
+    <form method="post" style="display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:0">
+      {% csrf_token %}
+      <label>Uygulama tarihi<br>
+        <input type="date" name="uygulama_tarihi" value="{{ tarih|date:'Y-m-d' }}" required style="padding:10px;font:inherit;border:1px solid var(--girdi-k);border-radius:8px"></label>
+      <button class="btn ana ok" name="islem" value="gonder" type="submit" {% if not sunucu_ayarli or nobet_hatasi %}disabled{% endif %}
+              onclick="return confirm('Program ve nöbet listesi Okul Yönetim sunucusuna gönderilsin mi? Sunucuda inceleme için bekler; aktif programı değiştirmez.')">Sunucuya Yayınla</button>
+    </form>
+  </section>
+
+  <section class="kart tasma" aria-labelledby="y-gecmis">
+    <div class="kart-bas"><h2 id="y-gecmis" style="font-size:17px">Yayın Geçmişi</h2>
+      <span class="soluk" style="font-size:13px">Yalnız bu Haftalık Programın okul sunucusuna gönderimleri</span></div>
+    {% if yayin_ozeti %}
+    <div class="satir" style="padding:12px 18px;gap:6px 8px;border-bottom:1px solid var(--ince)">
+      <span class="soluk" style="font-size:13px">Yayınlanan program:</span>
+      <span class="tekil-cip">{{ yayin_ozeti.etkinlik }} <small>etkinlik</small></span>
+      <span class="tekil-cip">{{ yayin_ozeti.saat }} <small>ders saati</small></span>
+      <span class="tekil-cip">{{ yayin_ozeti.ogretmen }} <small>öğretmen</small></span>
+      <span class="tekil-cip">{{ yayin_ozeti.sube }} <small>şube</small></span>
+      <span class="tekil-cip">{{ yayin_ozeti.atama }} <small>ders ataması</small></span>
+    </div>
+    {% endif %}
+    {% for g in gecmis %}
+    <div class="r" style="padding:12px 18px;gap:12px">
+      <span class="g"><b>{{ g.zaman|date:"d.m.Y H:i" }}</b>
+        <small>uygulama tarihi {{ g.uygulama_tarihi|date:"d.m.Y" }}{% if g.sunucu_id %} · sunucu kaydı #{{ g.sunucu_id }}{% endif %}{% if g.mesaj %} · {{ g.mesaj }}{% endif %}</small></span>
+      <span class="hap {% if g.basarili %}ok{% else %}gri{% endif %}">{% if g.basarili %}Başarılı{% else %}Hata{% endif %}</span>
+    </div>
+    {% empty %}
+    <div class="r"><span class="g soluk">Bu program için henüz yayın kaydı yok.</span></div>
+    {% endfor %}
+  </section>
+{% endblock %}

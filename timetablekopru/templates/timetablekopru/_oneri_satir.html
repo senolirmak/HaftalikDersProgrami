@@ -1,0 +1,10 @@
+<div class="r{% if secili_oneri and secili_oneri.pk == o.pk %} vurgu{% endif %}" style="padding:14px 18px;align-items:flex-start;gap:14px">
+  <a class="g" href="{% url 'timetablekopru:program' calisma.pk r.pk %}?oneri={{ o.pk }}{% if o.degisiklik.ogretmen %}&ad={{ o.degisiklik.ogretmen|urlencode }}{% endif %}" style="text-decoration:none;color:inherit">
+    <b>{{ o.get_tur_display }}</b>
+    <small>{{ o.aciklama }}</small></a>
+  {% if o.degisiklik.tasima %}
+  <form method="post" class="satir-ici">{% csrf_token %}<input type="hidden" name="islem" value="uygula"><input type="hidden" name="oneri" value="{{ o.pk }}"><button class="btn ana kucuk ok">Uygula</button></form>
+  {% else %}
+  <form method="post" class="satir-ici" title="Bu dersler serbest, diğer tüm dersler kilitli olur">{% csrf_token %}<input type="hidden" name="islem" value="kilitle"><input type="hidden" name="oneri" value="{{ o.pk }}"><button class="btn kucuk">Kilitle</button></form>
+  {% endif %}
+</div>

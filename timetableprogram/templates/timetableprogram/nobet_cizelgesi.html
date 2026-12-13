@@ -1,0 +1,49 @@
+{% load timetablekopru_ek %}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Haftalık Nöbet Çizelgesi{% if tarih %} · {{ tarih }}{% endif %}</title>
+<style>
+  @page { size: A4 landscape; margin: 14mm 16mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: #fff; color: #000; font: 12pt/1.4 "Times New Roman", "Liberation Serif", serif; }
+  .arac { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #000; padding: 8px 16px; font: 14px sans-serif; }
+  .arac button { font-size: 14px; padding: 4px 14px; }
+  .yazi { width: 297mm; min-height: 210mm; margin: 0 auto; padding: 14mm 16mm; }
+  .baslik { text-align: center; font-weight: bold; font-size: 11pt; line-height: 1.5; }
+  .sayi { display: flex; justify-content: space-between; margin-top: 10pt; }
+  .konu { margin-top: 2pt; }
+  .ad { margin-top: 8pt; text-align: center; font-weight: bold; font-size: 13pt; }
+  .uyg { text-align: center; font-size: 10.5pt; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10pt; table-layout: fixed; }
+  th, td { border: 1px solid #000; padding: 3pt 5pt; text-align: center; vertical-align: middle; font-size: 10pt; line-height: 1.2; }
+  th { background: #dde6f3; font-weight: bold; }
+  td { height: 9.5mm; }
+  td.yer { text-align: left; font-weight: bold; background: #eef2f8; width: 40mm; }
+  tr.say td { background: #f3f3f3; font-size: 9pt; height: auto; }
+  .imza { margin: 10pt 0 0 auto; width: 70mm; text-align: center; font-weight: bold; font-size: 11pt; }
+  @media print { .arac { display: none; } .yazi { width: auto; min-height: 0; margin: 0; padding: 0; } }
+</style>
+</head>
+<body>
+<div class="arac"><button onclick="window.print()">Yazdır</button>
+  Haftalık Nöbet Çizelgesi (A4 yatay). Renkler için tarayıcı yazdırma ayarında "Arka plan grafikleri" açık olsun.</div>
+<section class="yazi">
+  <div class="baslik">{% resmi_baslik %}</div>
+  <div class="sayi"><span><b>Sayı</b> :</span><span><b>Tarih</b> : {{ yazi_tarihi }}</span></div>
+  <div class="konu"><b>Konu</b> : Haftalık Nöbet Çizelgesi</div>
+  <div class="ad">Haftalık Nöbet Çizelgesi</div>
+  {% if tarih %}<div class="uyg">({{ tarih }} tarihinden itibaren uygulanacaktır.)</div>{% endif %}
+  <table>
+    <thead><tr><th>Nöbet Yeri</th>{% for g in gunler %}<th>{{ g }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for yer, adlar in satirlar %}<tr><td class="yer">{{ yer }}</td>{% for a in adlar %}<td>{{ a }}</td>{% endfor %}</tr>
+    {% endfor %}
+      <tr class="say"><td class="yer">Nöbetçi sayısı</td>{% for n in sayilar %}<td>{{ n }}</td>{% endfor %}</tr>
+    </tbody>
+  </table>
+  <div class="imza"><div>{{ mudur|default:"……………………" }}</div><div>Okul Müdürü</div></div>
+</section>
+</body>
+</html>
