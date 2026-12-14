@@ -215,6 +215,7 @@ EOKUL_KAYIT_DIZINI = BASE_DIR / 'eokul_kayitlar'
 # Tam yedeğe giren dosyalar: (arşivdeki ad, yol). Veritabanı dışında kalan, git'te olmayan veya tek kopya veriler.
 YEDEK_DOSYALARI = [
     ('timetable_ciktilar', TIMETABLE_CIKTI_DIZINI),
+    ('timetable_calismalar', TIMETABLE_CALISMA_DIZINI),       # üretim/iyileştirme çalışma dizinleri
     ('kurallar', BASE_DIR / 'kurallar'),
     ('eokul_kayitlar', EOKUL_KAYIT_DIZINI),
     ('.env', BASE_DIR / '.env'),
