@@ -90,7 +90,7 @@ servisini gunicorn'a çevirir (127.0.0.1:8000, 1 işçi × 8 iş parçacığı, 
 
 | İş | Komut |
 |---|---|
-| Kod güncellendi | `.venv/bin/python manage.py collectstatic --noinput && systemctl --user restart fetokul-web` |
+| Kod güncellendi | Geliştirme bilgisayarından: `bash linux/GUNCELLE.sh kullanici@sunucu` (yedek, kod, migrate, collectstatic, yeniden başlatma; `--kuru` ile önce ne değişeceğini gör) |
 | Yeni adres eklendi | `bash linux/SUNUCU_KUR.sh --adres "..."` (ya da `.env` `ALLOWED_HOSTS` + `CSRF_TRUSTED_ORIGINS`, sonra yeniden başlat) |
 | Günlükler | `journalctl --user -u fetokul-web` ; `/var/log/nginx/fetokul_erisim.log`, `fetokul_hata.log` |
 | Geliştirme kipine dön | `bash linux/SUNUCU_KUR.sh --geri-al` |
