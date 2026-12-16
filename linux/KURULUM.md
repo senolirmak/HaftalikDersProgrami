@@ -74,3 +74,27 @@ açılışta yapılır. Yedek hedefini ayarlamadıysanız yedekler yalnız bu di
 - **Üretim (fet-cl) başlamıyor:** `podman image exists localhost/fetokul-fetcl:7.0.8`; sürüm: `podman run --rm --network=none localhost/fetokul-fetcl:7.0.8 --version`.
 - **E-Okul aktarımı:** Playwright'ın Chromium'u internetten iner (okul ağı engelleyebilir). İndirilemezse yalnız E-Okul aktarımı çalışmaz.
 - **Giriş yapılamıyor (boş kurulum):** `.venv/bin/python manage.py createsuperuser`.
+- **apt / pip "certificate verify failed" (MEB ağı):** SSL denetim sertifikasını ekleyin: `sudo cp meb-ssl-denetim.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates`.
+- **ssh oturumunda podman "cgroup.procs: Permission denied":** kullanıcı D-Bus oturumu yok (`$XDG_RUNTIME_DIR/bus` eksik). Bilgisayarı yeniden başlatıp betiği tekrar çalıştırın.
+
+## F. Sunucu kipi: okul ağında yayın (nginx + gunicorn)
+
+`KURULUM.sh` bittikten sonra, arayüzü ağdaki diğer bilgisayarlara açmak için:
+```bash
+bash linux/SUNUCU_KUR.sh --wheels /media/$USER/<USB>/wheels            # adresler: makinenin IP'leri ve adı
+bash linux/SUNUCU_KUR.sh --adres "192.168.1.50 fetokul.okul.local"     # adresleri elle vermek için
+```
+Betik: nginx kurar (80. kapı, `/static/` dosyalarını `/srv/fetokul/static`'ten kendisi verir, 5 GiB yükleme sınırı) → `fetokul-web`
+servisini gunicorn'a çevirir (127.0.0.1:8000, 1 işçi × 8 iş parçacığı, 2000 sn zaman aşımı) → `.env`'e `DEBUG=0`, `ALLOWED_HOSTS`,
+`CSRF_TRUSTED_ORIGINS`, `STATIC_ROOT` yazar → `collectstatic` → her adresi dener.
+
+| İş | Komut |
+|---|---|
+| Kod güncellendi | `.venv/bin/python manage.py collectstatic --noinput && systemctl --user restart fetokul-web` |
+| Yeni adres eklendi | `bash linux/SUNUCU_KUR.sh --adres "..."` (ya da `.env` `ALLOWED_HOSTS` + `CSRF_TRUSTED_ORIGINS`, sonra yeniden başlat) |
+| Günlükler | `journalctl --user -u fetokul-web` ; `/var/log/nginx/fetokul_erisim.log`, `fetokul_hata.log` |
+| Geliştirme kipine dön | `bash linux/SUNUCU_KUR.sh --geri-al` |
+
+> Bağlantı düz HTTP'dir: yalnız okulun iç ağında kullanın. Servis yeniden başlatılınca arayüzden başlatılmış üretim/iyileştirme
+> süreçleri ölmez (`KillMode=process`). Sanal makinede (virt-manager, NAT ağı) yalnız ana bilgisayar erişir; ağdaki diğer
+> bilgisayarlar için sanal makinenin ağ kartını köprü (bridge) yapın.

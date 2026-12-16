@@ -1,0 +1,16 @@
+[Unit]
+Description=fetokul web arayüzü — sunucu kipi (gunicorn 127.0.0.1:8000, önünde nginx)
+After=fetokul-db.service
+Wants=fetokul-db.service
+
+[Service]
+WorkingDirectory=@PROJE@
+# Tek işçi + iş parçacıkları: e-Okul aktarımı süreç tablosunu bellekte tutar (eokul/isler.py), işçiler arasında paylaşılmaz.
+# timeout: yedek alma / geri yükleme istekleri 30 dakikaya kadar sürebilir.
+ExecStart=@PROJE@/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 1 --threads 8 --timeout 2000 --access-logfile - --error-logfile -
+# Servis yeniden başlatılınca arayüzden başlatılmış üretim/iyileştirme süreçleri (fet-cl) ölmesin.
+KillMode=process
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

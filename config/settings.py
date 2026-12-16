@@ -54,9 +54,17 @@ def _gizli_anahtar() -> str:
 SECRET_KEY = _gizli_anahtar()
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Sunucu kipi (nginx + gunicorn, linux/SUNUCU_KUR.sh) .env'e yazar:
+#   DEBUG=0
+#   ALLOWED_HOSTS=192.168.1.50,fetokul.okul.local      (virgülle; localhost/127.0.0.1 her zaman eklenir)
+#   CSRF_TRUSTED_ORIGINS=http://192.168.1.50,http://fetokul.okul.local
+# Bu anahtarlar yoksa geliştirme kipi: DEBUG açık, yalnız localhost.
+DEBUG = ENV.get("DEBUG", "1").strip().lower() not in ("0", "false", "hayir", "hayır", "no", "")
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [h.strip() for h in ENV.get("ALLOWED_HOSTS", "").split(",") if h.strip()]
+if ALLOWED_HOSTS:
+    ALLOWED_HOSTS += [h for h in ("localhost", "127.0.0.1", "[::1]") if h not in ALLOWED_HOSTS]
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in ENV.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
 
 # Application definition
@@ -168,6 +176,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+# collectstatic hedefi; sunucu kipinde nginx /static/ yolunu buradan verir.
+STATIC_ROOT = Path(ENV.get("STATIC_ROOT") or BASE_DIR / 'staticfiles')
 
 
 # Email

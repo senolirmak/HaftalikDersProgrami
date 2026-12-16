@@ -6,3 +6,4 @@ sqlparse==0.6.1
 playwright==1.63.0
 ortools==9.15.6755
 psycopg[binary]==3.3.10
+gunicorn==27.0.1
