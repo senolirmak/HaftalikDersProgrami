@@ -205,7 +205,7 @@ KOD_DEGISTI=0
 # 10. Özet ve temizlik
 echo ""
 bilgi "Kayıt sayıları:"
-"$VPY" manage.py shell -c "
+"$VPY" manage.py shell -v 0 -c "
 from timetablekopru import models as M
 for ad, m in [('Çalışma', M.Calisma), ('Çalışma öğretmeni', M.CalismaOgretmen), ('Ders ataması', M.DersAtama),
               ('Kısıt', M.Kisit), ('Nöbet görevi', M.NobetGorevi), ('Üretim çalıştırması', M.UretimCalistirmasi),
