@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # fetokul'u okul ağında SUNUCU olarak yayınlar: gunicorn (127.0.0.1:8000) + nginx (80. kapı).
 # Önce linux/KURULUM.sh çalışmış olmalı. Proje dizininden çalıştırın:
-#     bash linux/SUNUCU_KUR.sh [--adres "192.168.1.50 fetokul.okul.local"] [--wheels DIZIN]
+#     bash linux/SUNUCU_KUR.sh [--adres "sunucu-ip fetokul.okul.local"] [--wheels DIZIN]
 #
 #   --adres   Tarayıcıda yazılacak adres(ler), boşlukla. Yoksa makinenin IP adresleri ve adı kullanılır.
 #   --wheels  gunicorn paketinin bulunduğu dizin (paket_hazirla.sh wheels/); yoksa internetten kurulur.

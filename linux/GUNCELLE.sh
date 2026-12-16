@@ -2,8 +2,8 @@
 # =============================================================================
 # fetokul — Sunucu Güncelleme (geliştirme bilgisayarından çalıştırılır)
 # =============================================================================
-#     bash linux/GUNCELLE.sh okul@192.168.122.113 [--dizin Projeler/fetokul] [--zorla] [--kuru]
-#     FETOKUL_SUNUCU=okul@192.168.122.113 bash linux/GUNCELLE.sh
+#     bash linux/GUNCELLE.sh okul@sunucu [--dizin Projeler/fetokul] [--zorla] [--kuru]
+#     FETOKUL_SUNUCU=okul@sunucu bash linux/GUNCELLE.sh
 #
 # Sunucudaki kod bir git deposu değildir (KURULUM paketinden açılır) ve okul ağı dış servislere çıkamaz; bu yüzden
 # güncelleme buradan İTİLİR: commit'li kod (git archive HEAD) ssh ile gönderilir, kalan işler sunucuda yürür:

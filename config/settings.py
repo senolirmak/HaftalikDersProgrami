@@ -56,8 +56,8 @@ SECRET_KEY = _gizli_anahtar()
 # SECURITY WARNING: don't run with debug turned on in production!
 # Sunucu kipi (nginx + gunicorn, linux/SUNUCU_KUR.sh) .env'e yazar:
 #   DEBUG=0
-#   ALLOWED_HOSTS=192.168.1.50,fetokul.okul.local      (virgülle; localhost/127.0.0.1 her zaman eklenir)
-#   CSRF_TRUSTED_ORIGINS=http://192.168.1.50,http://fetokul.okul.local
+#   ALLOWED_HOSTS=sunucu-ip,fetokul.okul.local      (virgülle; localhost/127.0.0.1 her zaman eklenir)
+#   CSRF_TRUSTED_ORIGINS=http://sunucu-ip,http://fetokul.okul.local
 # Bu anahtarlar yoksa geliştirme kipi: DEBUG açık, yalnız localhost.
 DEBUG = ENV.get("DEBUG", "1").strip().lower() not in ("0", "false", "hayir", "hayır", "no", "")
 

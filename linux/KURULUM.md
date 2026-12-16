@@ -82,7 +82,7 @@ açılışta yapılır. Yedek hedefini ayarlamadıysanız yedekler yalnız bu di
 `KURULUM.sh` bittikten sonra, arayüzü ağdaki diğer bilgisayarlara açmak için:
 ```bash
 bash linux/SUNUCU_KUR.sh --wheels /media/$USER/<USB>/wheels            # adresler: makinenin IP'leri ve adı
-bash linux/SUNUCU_KUR.sh --adres "192.168.1.50 fetokul.okul.local"     # adresleri elle vermek için
+bash linux/SUNUCU_KUR.sh --adres "sunucu-ip fetokul.okul.local"     # adresleri elle vermek için
 ```
 Betik: nginx kurar (80. kapı, `/static/` dosyalarını `/srv/fetokul/static`'ten kendisi verir, 5 GiB yükleme sınırı) → `fetokul-web`
 servisini gunicorn'a çevirir (127.0.0.1:8000, 1 işçi × 8 iş parçacığı, 2000 sn zaman aşımı) → `.env`'e `DEBUG=0`, `ALLOWED_HOSTS`,
